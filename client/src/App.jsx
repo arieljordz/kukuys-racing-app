@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./App.css";
-import KukuysRace from "./component/KukuysRace";
+import Home from "./component/Home";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 // import { ThemeProvider } from "./customPages/ThemeContext";
@@ -15,7 +15,7 @@ function App() {
   return (
     <>
       <ToastContainer position="top-right" autoClose={2000} />
-      <KukuysRace />
+      <Home/>
     </>
   );
 }

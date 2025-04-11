@@ -1,51 +1,97 @@
 import React, { useState, useEffect } from "react";
 import { Navbar, Nav, Dropdown, Modal, Button, Form } from "react-bootstrap";
-import { FiSettings } from "react-icons/fi"; // Gear icon from react-icons
+import { FiSettings, FiUser, FiClock } from "react-icons/fi";
+import { FaCoffee } from "react-icons/fa";
 import { toast } from "react-toastify";
 
-const NavigationBar = ({handleStorageChange}) => {
-  // State to control the modal visibility and names input
-  const [showModal, setShowModal] = useState(false);
-  const [names, setNames] = useState(""); // State to hold the names input
+const NavigationBar = ({ onRefresh }) => {
+  // Modal states
+  const [showNamesModal, setShowNamesModal] = useState(false);
+  const [showTimerModal, setShowTimerModal] = useState(false);
+  const [showCoffeeModal, setShowCoffeeModal] = useState(false);
 
-  // Function to open the modal
-  const handleNamesClick = () => {
-    setShowModal(true); // Show the modal when "Names" is clicked
-  };
+  // Player names input
+  const [names, setNames] = useState("");
 
-  // Function to close the modal
-  const handleCloseModal = () => {
-    setShowModal(false); // Close the modal
-  };
+  // Timer state (seconds)
+  const [timerValue, setTimerValue] = useState(30); // default 30 seconds
 
-  // Handle change in names input
-  const handleNamesChange = (event) => {
-    setNames(event.target.value);
-  };
+  // Show modals
+  const handleNamesClick = () => setShowNamesModal(true);
+  const handleTimerClick = () => setShowTimerModal(true);
+  const handleCoffeeClick = () => setShowCoffeeModal(true);
 
-  // Function to save names to local storage
+  // Close modals
+  const handleCloseNamesModal = () => setShowNamesModal(false);
+  const handleCloseTimerModal = () => setShowTimerModal(false);
+  const handleCloseCoffeeModal = () => setShowCoffeeModal(false);
+
+  // Input change handlers
+  const handleNamesChange = (e) => setNames(e.target.value);
+  const handleTimerChange = (e) => setTimerValue(Number(e.target.value));
+
   const saveNames = () => {
-    // Split names by newline to create an array
-    const namesArray = names.split("\n").map((name) => name.trim()).filter((name) => name !== "");
-    localStorage.setItem("playerNames", JSON.stringify(namesArray)); // Save the names array to localStorage
+    const namesArray = names
+      .split("\n")
+      .map((name) => name.trim())
+      .filter((name) => name !== "");
+
+    localStorage.setItem("playerNames", JSON.stringify(namesArray));
     toast.success("Players saved successfully.");
-    handleCloseModal(); // Close the modal after saving
-    handleStorageChange();
+    handleCloseNamesModal();
+
+    // Trigger refresh
+    if (onRefresh) onRefresh();
   };
 
-  // Load names from localStorage on component mount
+  const saveTimer = () => {
+    if (isNaN(timerValue) || timerValue <= 0) {
+      toast.error("Please enter a valid timer value (in seconds).");
+      return;
+    }
+
+    localStorage.setItem("raceTimer", timerValue);
+    toast.success("Timer saved successfully.");
+    handleCloseTimerModal();
+
+    // Trigger refresh
+    if (onRefresh) onRefresh();
+  };
+
+  // Shuffle function for names
+  const shuffleNames = () => {
+    const namesArray = names
+      .split("\n")
+      .map((name) => name.trim())
+      .filter((name) => name !== "");
+
+    // Fisher-Yates shuffle algorithm
+    for (let i = namesArray.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [namesArray[i], namesArray[j]] = [namesArray[j], namesArray[i]];
+    }
+
+    setNames(namesArray.join("\n"));
+  };
+
+  // Load from local storage
   useEffect(() => {
-    const storedNames = localStorage.getItem("playerNames"); // Get raw stored names
+    const storedNames = localStorage.getItem("playerNames");
+    const storedTimer = localStorage.getItem("raceTimer");
+
     if (storedNames) {
-      // If storedNames is a valid string, parse it as JSON and join it into a string with newlines
       try {
-        const validStoredNames = JSON.parse(storedNames);
-        if (Array.isArray(validStoredNames)) {
-          setNames(validStoredNames.join("\n")); // Join the array items into a string with newlines
+        const parsedNames = JSON.parse(storedNames);
+        if (Array.isArray(parsedNames)) {
+          setNames(parsedNames.join("\n"));
         }
       } catch (error) {
-        console.error("Error parsing stored names:", error);
+        console.error("Error parsing playerNames:", error);
       }
+    }
+
+    if (storedTimer && !isNaN(storedTimer)) {
+      setTimerValue(Number(storedTimer));
     }
   }, []);
 
@@ -56,45 +102,47 @@ const NavigationBar = ({handleStorageChange}) => {
         <Navbar.Toggle aria-controls="navbar-nav" />
         <Navbar.Collapse className="me-4" id="navbar-nav">
           <Nav className="ms-auto">
-            {/* Dropdown with Gear Icon */}
             <Dropdown align="end">
-              {/* Custom trigger with no arrow */}
               <Dropdown.Toggle
-                as="div" // Custom element for the toggle (no arrow)
+                as="div"
                 id="dropdown-settings"
                 style={{
                   color: "white",
                   fontSize: "1.5rem",
-                  cursor: "pointer", // Make it clickable
+                  cursor: "pointer",
                 }}
               >
-                <FiSettings /> {/* Gear icon */}
+                <FiSettings />
               </Dropdown.Toggle>
-
-              {/* Dropdown menu with 'dropdown-menu-start' class */}
               <Dropdown.Menu className="dropdown-menu-start">
                 <Dropdown.Item href="#" onClick={handleNamesClick}>
+                  <FiUser className="me-2" />
                   Names
                 </Dropdown.Item>
-                <Dropdown.Item href="#/theme">Theme</Dropdown.Item>
+                <Dropdown.Item href="#" onClick={handleTimerClick}>
+                  <FiClock className="me-2" />
+                  Timer
+                </Dropdown.Item>
+                <Dropdown.Item href="#" onClick={handleCoffeeClick}>
+                  <FaCoffee className="me-2" />
+                  Coffee
+                </Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown>
           </Nav>
         </Navbar.Collapse>
       </Navbar>
-
-      {/* Modal */}
+      {/* Names Modal */}
       <Modal
-        show={showModal}
-        onHide={handleCloseModal}
+        show={showNamesModal}
+        onHide={handleCloseNamesModal}
         backdrop="static"
         keyboard={false}
       >
         <Modal.Header closeButton>
-          <Modal.Title>Names</Modal.Title>
+          <Modal.Title>Player Names</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          {/* Add your content here */}
           <Form>
             <Form.Group controlId="namesInput">
               <Form.Label>Enter Names</Form.Label>
@@ -109,11 +157,70 @@ const NavigationBar = ({handleStorageChange}) => {
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={handleCloseModal}>
+          <Button variant="secondary" onClick={handleCloseNamesModal}>
             Close
+          </Button>
+          <Button variant="secondary" onClick={shuffleNames}>
+            Shuffle
           </Button>
           <Button variant="primary" onClick={saveNames}>
             Save
+          </Button>
+        </Modal.Footer>
+      </Modal>
+      {/* Timer Modal */}
+      <Modal
+        show={showTimerModal}
+        onHide={handleCloseTimerModal}
+        backdrop="static"
+        keyboard={false}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Set Race Timer</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form>
+            <Form.Group controlId="timerInput">
+              <Form.Label>Timer (seconds)</Form.Label>
+              <Form.Control
+                type="number"
+                value={timerValue}
+                onChange={handleTimerChange}
+                min={1}
+              />
+            </Form.Group>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={handleCloseTimerModal}>
+            Close
+          </Button>
+          <Button variant="primary" onClick={saveTimer}>
+            Save
+          </Button>
+        </Modal.Footer>
+      </Modal>
+      {/* Coffee Modal */}
+      <Modal
+        show={showCoffeeModal}
+        onHide={handleCloseCoffeeModal}
+        backdrop="static"
+        keyboard={false}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Baka naman! 😊</Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="text-center">
+          <img
+            src="/images/qrcode.jpg"
+            alt="Coffee Time"
+            className="img-fluid"
+          />
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button variant="secondary" onClick={handleCloseCoffeeModal}>
+            Close
           </Button>
         </Modal.Footer>
       </Modal>

@@ -11,7 +11,7 @@ export default function TopBar({ muted, onToggleMute, fullscreen, onOpenSettings
   return (
     <header className="topbar">
       <div className="brand">
-        <img src="/avatars/KukuysLogo.png" alt="" className="brand-logo" />
+        <img src="/images/KukuysLogo.png" alt="" className="brand-logo" />
         <h1 className="brand-title">
           Kukuys <span>Race</span>
         </h1>

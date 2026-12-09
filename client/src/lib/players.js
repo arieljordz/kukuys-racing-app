@@ -1,19 +1,6 @@
 // Turning saved names into racers.
 
-export const AVATARS = [
-  "abat",
-  "armel",
-  "bossku",
-  "etet",
-  "gabbi",
-  "jau",
-  "jing",
-  "jwl",
-  "karl",
-  "kokz",
-  "palos",
-  "yowe",
-];
+import { faceFor } from "./faces";
 
 export const PALETTE = [
   "#ff4d6d",
@@ -37,23 +24,17 @@ export function parseNames(text) {
     .filter(Boolean);
 }
 
-export function initialsOf(name) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
-  return (words[0] || "?").slice(0, 2).toUpperCase();
-}
-
-export function avatarFor(name) {
-  const key = name.toLowerCase().replace(/\s/g, "");
-  return AVATARS.includes(key) ? `/avatars/${key}.png` : null;
-}
-
 export function toPlayers(names) {
-  return names.map((name, i) => ({
-    id: `p${i}`,
-    name,
-    color: PALETTE[i % PALETTE.length],
-    avatar: avatarFor(name),
-    initials: initialsOf(name),
-  }));
+  const seen = new Map();
+  return names.map((name, i) => {
+    const key = name.trim().toLowerCase();
+    const occurrence = seen.get(key) ?? 0;
+    seen.set(key, occurrence + 1);
+    return {
+      id: `p${i}`,
+      name,
+      color: PALETTE[i % PALETTE.length],
+      face: faceFor(name, occurrence),
+    };
+  });
 }

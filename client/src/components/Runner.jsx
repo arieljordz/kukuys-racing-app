@@ -1,8 +1,11 @@
 import Avatar from "./Avatar";
 import "./Runner.css";
 
+// Face per pose; no pose means a finished non-winner.
+const EXPRESSION = { ready: "ready", run: "run", cheer: "joy" };
+
 /**
- * A stickman with the player's avatar as its head. Limb angles come from CSS
+ * A stickman with a side-profile smiley as its head. Limb angles come from CSS
  * custom properties (see Runner.css), so poses are set by classes and the run
  * cycle by a `--ph` (stride phase, radians) value written by the race loop.
  *
@@ -56,7 +59,11 @@ export default function Runner({ player, pose, className = "" }) {
             </g>
           </g>
         </svg>
-        <Avatar player={player} className="runner-head" />
+        <Avatar
+          player={player}
+          className="runner-head"
+          expression={EXPRESSION[pose] ?? "tired"}
+        />
       </span>
     </span>
   );

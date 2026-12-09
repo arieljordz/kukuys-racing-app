@@ -7,15 +7,24 @@ import Hud from "./components/Hud";
 import RaceTrack from "./components/RaceTrack";
 import Leaderboard from "./components/Leaderboard";
 import Countdown from "./components/Countdown";
+import SettingsDrawer from "./components/SettingsDrawer";
 import { useRace } from "./hooks/useRace";
 import { useFullscreen } from "./hooks/useFullscreen";
 import { toPlayers } from "./lib/players";
-import { loadDuration, loadMuted, loadNames, saveMuted } from "./lib/storage";
+import {
+  loadDuration,
+  loadMuted,
+  loadNames,
+  saveDuration,
+  saveMuted,
+  saveNames,
+} from "./lib/storage";
 import "./App.css";
 
 export default function App() {
-  const [names] = useState(loadNames);
-  const [duration] = useState(loadDuration);
+  const [names, setNames] = useState(loadNames);
+  const [duration, setDuration] = useState(loadDuration);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [muted, setMuted] = useState(loadMuted);
   const [removed, setRemoved] = useState(() => new Set());
   const fullscreen = useFullscreen();
@@ -40,6 +49,16 @@ export default function App() {
     race.start();
   }, [players.length, race]);
 
+  const saveSettings = ({ names: nextNames, duration: nextDuration }) => {
+    saveNames(nextNames);
+    saveDuration(nextDuration);
+    setNames(nextNames);
+    setDuration(nextDuration);
+    setRemoved(new Set());
+    setSettingsOpen(false);
+    toast.success("Settings saved.");
+  };
+
   const toggleMute = () => {
     setMuted((m) => {
       saveMuted(!m);
@@ -56,7 +75,7 @@ export default function App() {
         muted={muted}
         onToggleMute={toggleMute}
         fullscreen={fullscreen}
-        onOpenSettings={() => {}}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <main className="stage">
@@ -79,7 +98,7 @@ export default function App() {
             winnerId={race.phase === "finished" ? race.result?.winnerId : null}
             registerRacer={race.registerRacer}
             registerRun={race.registerRun}
-            onAddPlayers={() => {}}
+            onAddPlayers={() => setSettingsOpen(true)}
           />
           <Countdown count={race.count} />
         </div>
@@ -89,6 +108,15 @@ export default function App() {
           phase={race.phase}
         />
       </main>
+
+      {settingsOpen && (
+        <SettingsDrawer
+          names={names}
+          duration={duration}
+          onSave={saveSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       <ToastContainer position="top-center" autoClose={2000} theme="colored" />
     </div>

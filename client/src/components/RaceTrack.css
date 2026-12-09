@@ -1,0 +1,171 @@
+.track {
+  --lane-min: 26px;
+  --gate-w: clamp(64px, 17vw, 190px);
+  --finish-w: 12px;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--turf-1);
+}
+
+.track-lanes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--lanes), minmax(var(--lane-min), 1fr));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lane {
+  container-type: size;
+  display: grid;
+  grid-template-columns: var(--gate-w) minmax(0, 1fr);
+  background: var(--turf-1);
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.55);
+}
+
+.lane:nth-child(even) {
+  background: var(--turf-2);
+}
+
+.lane:last-child {
+  border-bottom: 0;
+}
+
+.lane--winner {
+  background: var(--yellow) !important;
+}
+
+/* Starting gate with lane number and name. */
+.lane-gate {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  padding: 0 0.5em;
+  background: var(--ink);
+  color: #fff;
+  border-right: 4px solid #fff;
+  font-size: clamp(10px, 40cqh, 18px);
+}
+
+.lane-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--ring);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.8em;
+}
+
+.lane-name {
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: capitalize;
+}
+
+@container (max-height: 24px) {
+  .lane-num {
+    display: none;
+  }
+}
+
+/* Running area with a checkered finish strip on the right. */
+.lane-run {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lane-run::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--finish-w);
+  background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 12px 12px;
+}
+
+.racer {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  will-change: transform;
+}
+
+.racer-avatar {
+  --size: min(80cqh, 64px);
+}
+
+.track.is-running .racer-avatar {
+  animation: hop 0.42s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.137s);
+}
+
+.lane--winner .racer-avatar {
+  animation: winner-pulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes hop {
+  from {
+    transform: translateY(6%) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-10%) rotate(4deg);
+  }
+}
+
+@keyframes winner-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track.is-running .racer-avatar,
+  .lane--winner .racer-avatar {
+    animation: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .track {
+    --lane-min: 30px;
+  }
+}
+
+/* Empty state */
+.track--empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  background: #fff;
+}
+
+.track-empty-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.track-empty-text {
+  color: var(--ink-soft);
+  margin-bottom: 0.4rem;
+}

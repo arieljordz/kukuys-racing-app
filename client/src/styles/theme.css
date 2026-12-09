@@ -1,0 +1,205 @@
+/* Kukuys arcade theme: global tokens, base elements, buttons, cards. */
+
+:root {
+  --ink: #1d1b3a;
+  --ink-soft: #4a4670;
+  --paper: #ffffff;
+  --sky-1: #4fc3ff;
+  --sky-2: #b9ecff;
+  --green: #06d6a0;
+  --yellow: #ffd166;
+  --pink: #ef476f;
+  --blue: #3a86ff;
+  --purple: #8338ec;
+  --turf-1: #4cb35a;
+  --turf-2: #43a650;
+
+  --radius: 18px;
+  --border: 3px solid var(--ink);
+  --shadow: 0 5px 0 var(--ink);
+  --gap: clamp(0.5rem, 1.6vw, 1rem);
+
+  --font: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
+
+  --toastify-font-family: var(--font);
+  --toastify-color-success: var(--green);
+  --toastify-color-warning: #f4a100;
+  --toastify-color-error: var(--pink);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.35) 1.5px, transparent 1.6px) 0 0 / 22px 22px,
+    linear-gradient(180deg, var(--sky-1), var(--sky-2));
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.card {
+  background: var(--paper);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* ---- Buttons ---------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 44px;
+  padding: 0.5em 1.15em;
+  border: var(--border);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--ink);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn--green {
+  background: var(--green);
+}
+.btn--yellow {
+  background: var(--yellow);
+}
+.btn--pink {
+  background: var(--pink);
+  color: #fff;
+}
+.btn--blue {
+  background: var(--blue);
+  color: #fff;
+}
+.btn--ghost {
+  background: var(--paper);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: var(--border);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--ink);
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+}
+
+.icon-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.icon-btn--accent {
+  background: var(--yellow);
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 36px;
+  padding: 0.3em 0.8em;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sky-2);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chip-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---- Toasts ----------------------------------------------------------- */
+
+.Toastify__toast {
+  border: var(--border);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--ink);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

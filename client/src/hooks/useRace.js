@@ -6,7 +6,9 @@ const COUNT_STEP_MS = 800;
 const UI_REFRESH_MS = 100; // React state updates (timer text, board) at 10 Hz
 const FINISH_INSET = 6; // px the racer's nose pokes into the finish strip
 const OVERTAKE_GRACE = 0.06; // ignore lead changes in the first moments
-const STRIDE_PER_HEIGHT = 0.5; // px travelled per footfall, × figure height
+// Average footfalls per second over a race, whatever the timer. Stride
+// length is derived from track length and race duration so legs never crawl.
+const CADENCE = 6;
 const FINAL_STRETCH_MS = 5000;
 
 /**
@@ -70,7 +72,11 @@ export function useRace({
     tRef.current = t;
     const plan = planRef.current;
     const run = runRef.current;
-    const stride = strideRef.current;
+    const stride = Math.max(
+      2,
+      run / ((durationRef.current / 1000) * CADENCE)
+    );
+    strideRef.current = stride;
     racerEls.current.forEach((el, id) => {
       const p = plan?.tracks[id] ? positionAt(plan, id, t) : 0;
       const px = p * run;
@@ -88,9 +94,7 @@ export function useRace({
     if (!runEl) return;
     const first = racerEls.current.values().next().value;
     const racerW = first ? first.offsetWidth : 0;
-    const racerH = first ? first.offsetHeight : 40;
     runRef.current = Math.max(0, runEl.clientWidth - racerW - FINISH_INSET);
-    strideRef.current = Math.max(6, racerH * STRIDE_PER_HEIGHT);
     paint(tRef.current);
   }, [paint]);
 

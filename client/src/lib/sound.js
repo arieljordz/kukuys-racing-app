@@ -15,6 +15,8 @@ let applause = null;
 let applauseTimer = 0;
 let lastWhoosh = 0;
 let stepCount = 0;
+let lastStep = 0;
+const STEP_GAP_MS = 110; // at most ~9 footsteps a second
 
 function media() {
   if (!music && typeof Audio !== "undefined") {
@@ -126,6 +128,9 @@ export const sound = {
   /** Quiet footfall following the leader's pace. */
   footstep() {
     if (!ready()) return;
+    const now = performance.now();
+    if (now - lastStep < STEP_GAP_MS) return;
+    lastStep = now;
     stepCount++;
     noiseBurst(ctx.currentTime, {
       peak: 0.05,

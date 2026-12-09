@@ -49,9 +49,11 @@ export default function App() {
     players,
     durationSec: duration,
     onCount: sound.countdown,
-    onOvertake: sound.quack,
+    onOvertake: sound.whoosh,
+    onStep: sound.footstep,
+    onFinalStretch: sound.speedUpMusic,
     onFinish: () => {
-      sound.applause();
+      sound.finish();
       setShowWinner(true);
     },
   });

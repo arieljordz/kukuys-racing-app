@@ -6,6 +6,8 @@ const COUNT_STEP_MS = 800;
 const UI_REFRESH_MS = 100; // React state updates (timer text, board) at 10 Hz
 const FINISH_INSET = 6; // px the racer's nose pokes into the finish strip
 const OVERTAKE_GRACE = 0.06; // ignore lead changes in the first moments
+const STRIDE_PER_HEIGHT = 0.5; // px travelled per footfall, × figure height
+const FINAL_STRETCH_MS = 5000;
 
 /**
  * Drives a race. Racer positions are written straight to the DOM every
@@ -19,6 +21,8 @@ export function useRace({
   onCount,
   onGo,
   onOvertake,
+  onStep,
+  onFinalStretch,
   onFinish,
 }) {
   const [phase, setPhase] = useState("idle");
@@ -37,17 +41,27 @@ export function useRace({
   const tRef = useRef(0);
   const leaderRef = useRef(null);
   const lastUiRef = useRef(0);
+  const stepRef = useRef(0);
+  const finalRef = useRef(false);
 
   const racerEls = useRef(new Map());
   const refCallbacks = useRef(new Map());
   const runElRef = useRef(null);
   const runRef = useRef(0);
+  const strideRef = useRef(20);
   const observerRef = useRef(null);
   const progressRef = useRef(null);
 
   const callbacks = useRef({});
   useEffect(() => {
-    callbacks.current = { onCount, onGo, onOvertake, onFinish };
+    callbacks.current = {
+      onCount,
+      onGo,
+      onOvertake,
+      onStep,
+      onFinalStretch,
+      onFinish,
+    };
   });
 
   // ---- painting -----------------------------------------------------------
@@ -56,9 +70,13 @@ export function useRace({
     tRef.current = t;
     const plan = planRef.current;
     const run = runRef.current;
+    const stride = strideRef.current;
     racerEls.current.forEach((el, id) => {
       const p = plan?.tracks[id] ? positionAt(plan, id, t) : 0;
-      el.style.transform = `translate3d(${(p * run).toFixed(2)}px,0,0)`;
+      const px = p * run;
+      el.style.transform = `translate3d(${px.toFixed(2)}px,0,0)`;
+      // Stride phase (radians) drives the stickman's run cycle in CSS.
+      el.style.setProperty("--ph", ((px / stride) * Math.PI).toFixed(3));
     });
     if (progressRef.current) {
       progressRef.current.style.transform = `scaleX(${1 - t})`;
@@ -69,8 +87,10 @@ export function useRace({
     const runEl = runElRef.current;
     if (!runEl) return;
     const first = racerEls.current.values().next().value;
-    const avatarW = first ? first.offsetWidth : 0;
-    runRef.current = Math.max(0, runEl.clientWidth - avatarW - FINISH_INSET);
+    const racerW = first ? first.offsetWidth : 0;
+    const racerH = first ? first.offsetHeight : 40;
+    runRef.current = Math.max(0, runEl.clientWidth - racerW - FINISH_INSET);
+    strideRef.current = Math.max(6, racerH * STRIDE_PER_HEIGHT);
     paint(tRef.current);
   }, [paint]);
 
@@ -165,6 +185,18 @@ export function useRace({
       }
       leaderRef.current = leader;
 
+      // One footstep sound per footfall of the leader.
+      const step = Math.floor((best * runRef.current) / strideRef.current);
+      if (step > stepRef.current) {
+        stepRef.current = step;
+        callbacks.current.onStep?.();
+      }
+
+      if (!finalRef.current && durationRef.current - elapsed <= FINAL_STRETCH_MS) {
+        finalRef.current = true;
+        callbacks.current.onFinalStretch?.();
+      }
+
       if (now - lastUiRef.current >= UI_REFRESH_MS) {
         lastUiRef.current = now;
         setTimeLeft(Math.ceil((durationRef.current - elapsed) / 1000));
@@ -181,6 +213,8 @@ export function useRace({
     planRef.current = null;
     elapsedRef.current = 0;
     leaderRef.current = null;
+    stepRef.current = 0;
+    finalRef.current = false;
     paint(0);
     setPhase("idle");
     setCount(null);
@@ -198,6 +232,8 @@ export function useRace({
     planRef.current = createRacePlan(list);
     elapsedRef.current = 0;
     leaderRef.current = null;
+    stepRef.current = 0;
+    finalRef.current = false;
     paint(0);
     setResult(null);
     setStandings([]);

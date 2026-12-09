@@ -1,6 +1,14 @@
 import { FiUserPlus } from "react-icons/fi";
-import Avatar from "./Avatar";
+import Runner from "./Runner";
 import "./RaceTrack.css";
+
+const POSE = {
+  idle: "ready",
+  countdown: "ready",
+  running: "run",
+  paused: "run",
+  finished: null,
+};
 
 export default function RaceTrack({
   players,
@@ -47,7 +55,11 @@ export default function RaceTrack({
                 ref={registerRacer(p.id)}
                 style={{ "--i": i }}
               >
-                <Avatar player={p} className="racer-avatar" />
+                <Runner
+                  player={p}
+                  pose={winnerId === p.id ? "cheer" : POSE[phase]}
+                  className="racer-runner"
+                />
               </div>
             </div>
           </div>

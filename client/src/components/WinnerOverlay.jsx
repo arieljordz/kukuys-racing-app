@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { FiRefreshCw, FiUserMinus, FiX } from "react-icons/fi";
 import Avatar from "./Avatar";
 import Confetti from "./Confetti";
+import Runner from "./Runner";
 import "./WinnerOverlay.css";
 
 export default function WinnerOverlay({
@@ -62,7 +63,7 @@ export default function WinnerOverlay({
         </button>
 
         <p className="winner-kicker">🏁 Winner!</p>
-        <Avatar player={winner} className="winner-avatar" />
+        <Runner player={winner} pose="cheer" className="winner-runner" />
         <h2 id={titleId} className="winner-name">
           {winner.name}
         </h2>

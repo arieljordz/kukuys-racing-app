@@ -46,11 +46,9 @@
   color: var(--pink);
 }
 
-.winner-avatar {
-  --size: clamp(110px, 32vmin, 170px);
-  border-width: 6px;
-  box-shadow: 0 6px 0 var(--ink);
-  animation: winner-bounce 0.9s ease-in-out infinite alternate;
+.winner-runner {
+  --fig-h: clamp(170px, 40vmin, 250px);
+  margin-top: calc(var(--fig-h) * 0.12);
 }
 
 .winner-name {
@@ -152,9 +150,8 @@
   .winner-kicker {
     font-size: 0.95rem;
   }
-  .winner-avatar {
-    --size: 68px;
-    border-width: 4px;
+  .winner-runner {
+    --fig-h: 112px;
   }
   .winner-name {
     font-size: 1.5rem;
@@ -201,14 +198,5 @@
   from {
     transform: scale(0.6);
     opacity: 0;
-  }
-}
-
-@keyframes winner-bounce {
-  from {
-    transform: translateY(0) rotate(-3deg);
-  }
-  to {
-    transform: translateY(-8px) rotate(3deg);
   }
 }

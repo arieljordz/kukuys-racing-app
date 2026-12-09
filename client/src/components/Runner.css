@@ -1,0 +1,186 @@
+/* Stickman runner. Facing right; positive rotation swings a limb backwards. */
+
+.runner {
+  --fig-h: 40px;
+  --head: calc(var(--fig-h) * 0.42);
+
+  /* Standing pose (defaults). */
+  --thigh-f: -4deg;
+  --shin-f: 2deg;
+  --thigh-b: 4deg;
+  --shin-b: 2deg;
+  --uarm-f: 10deg;
+  --farm-f: -12deg;
+  --uarm-b: -10deg;
+  --farm-b: -12deg;
+  --lean: 0deg;
+  --bob: 0px;
+
+  position: relative;
+  display: block;
+  flex: none;
+  width: calc(var(--fig-h) * 0.66);
+  height: var(--fig-h);
+}
+
+.runner-figure {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  transform: translateY(var(--bob)) rotate(var(--lean));
+}
+
+.runner-body {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(var(--fig-h) - var(--head) * 0.78);
+  overflow: visible;
+}
+
+.runner-body line {
+  stroke: var(--ink);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.runner-jersey {
+  fill: var(--jersey);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.runner-shadow {
+  fill: rgba(0, 0, 0, 0.22);
+}
+
+.runner-head {
+  --size: var(--head);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  margin-left: calc(var(--head) / -2);
+  z-index: 1;
+}
+
+/* Joints rotate around SVG user-space points. */
+.limb {
+  transform-box: view-box;
+}
+.limb--thigh-f {
+  transform-origin: 20px 28px;
+  transform: rotate(var(--thigh-f));
+}
+.limb--thigh-b {
+  transform-origin: 20px 28px;
+  transform: rotate(var(--thigh-b));
+}
+.limb--shin-f {
+  transform-origin: 20px 43px;
+  transform: rotate(var(--shin-f));
+}
+.limb--shin-b {
+  transform-origin: 20px 43px;
+  transform: rotate(var(--shin-b));
+}
+.limb--uarm-f {
+  transform-origin: 20px 9px;
+  transform: rotate(var(--uarm-f));
+}
+.limb--uarm-b {
+  transform-origin: 20px 9px;
+  transform: rotate(var(--uarm-b));
+}
+.limb--farm-f {
+  transform-origin: 20px 19px;
+  transform: rotate(var(--farm-f));
+}
+.limb--farm-b {
+  transform-origin: 20px 19px;
+  transform: rotate(var(--farm-b));
+}
+
+/* ---- Poses -------------------------------------------------------------- */
+
+/* Ready crouch. */
+.runner--ready {
+  --thigh-f: -48deg;
+  --shin-f: 72deg;
+  --thigh-b: 28deg;
+  --shin-b: 48deg;
+  --uarm-f: 40deg;
+  --farm-f: -55deg;
+  --uarm-b: -45deg;
+  --farm-b: -70deg;
+  --lean: 16deg;
+  --bob: calc(var(--fig-h) * 0.02);
+}
+
+/* Run cycle driven by --ph (radians), written per racer by the race loop. */
+.runner--run {
+  --thigh-f: calc(sin(var(--ph, 0)) * -38deg);
+  --shin-f: calc(16deg + (1 + cos(var(--ph, 0))) * 28deg);
+  --thigh-b: calc(sin(var(--ph, 0)) * 38deg);
+  --shin-b: calc(16deg + (1 - cos(var(--ph, 0))) * 28deg);
+  --uarm-f: calc(sin(var(--ph, 0)) * 48deg);
+  --farm-f: -78deg;
+  --uarm-b: calc(sin(var(--ph, 0)) * -48deg);
+  --farm-b: -78deg;
+  --lean: 9deg;
+  --bob: calc((1 - cos(var(--ph, 0) * 2)) * var(--fig-h) * -0.03);
+}
+
+/* Arms up, legs apart, jumping. */
+.runner--cheer {
+  --thigh-f: -14deg;
+  --shin-f: 10deg;
+  --thigh-b: 14deg;
+  --shin-b: 10deg;
+  --head: calc(var(--fig-h) * 0.32);
+  --uarm-f: -112deg;
+  --farm-f: -22deg;
+  --uarm-b: 112deg;
+  --farm-b: 22deg;
+}
+
+/* Raised arms would hide behind the big head: draw the body on top and
+   stretch the arms along their length so the hands reach above it. */
+.runner--cheer .runner-body {
+  z-index: 2;
+}
+.runner--cheer .limb--uarm-f {
+  transform: rotate(var(--uarm-f)) scaleY(1.45);
+}
+.runner--cheer .limb--uarm-b {
+  transform: rotate(var(--uarm-b)) scaleY(1.45);
+}
+
+.runner--cheer .runner-figure {
+  animation: runner-jump 0.6s cubic-bezier(0.3, 0, 0.4, 1) infinite alternate;
+}
+
+@keyframes runner-jump {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(var(--fig-h) * -0.16));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Glide in a fixed mid-stride pose. */
+  .runner--run {
+    --thigh-f: -30deg;
+    --shin-f: 40deg;
+    --thigh-b: 30deg;
+    --shin-b: 55deg;
+    --uarm-f: 35deg;
+    --uarm-b: -35deg;
+    --bob: 0px;
+  }
+  .runner--cheer .runner-figure {
+    animation: none;
+  }
+}

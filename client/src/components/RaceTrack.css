@@ -104,17 +104,35 @@
   will-change: transform;
 }
 
-.racer-avatar {
-  --size: min(80cqh, 64px);
+/* The stickman fills the lane height. */
+.racer-runner {
+  --fig-h: min(86cqh, 150px);
 }
 
-.track.is-running .racer-avatar {
-  animation: hop 0.42s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i, 0) * -0.137s);
-}
-
-.lane--winner .racer-avatar {
-  animation: winner-pulse 0.8s ease-in-out infinite alternate;
+/* Tiny lanes: head only, with a small bounce. */
+@container (max-height: 30px) {
+  .racer-runner {
+    --fig-h: 82cqh;
+    --head: var(--fig-h);
+    width: var(--fig-h);
+  }
+  .racer-runner .runner-body {
+    display: none;
+  }
+  .racer-runner .runner-figure {
+    transform: none;
+  }
+  .racer-runner .runner-head {
+    left: 0;
+    margin-left: 0;
+  }
+  .track.is-running .racer-runner .runner-head {
+    animation: hop 0.42s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * -0.137s);
+  }
+  .racer-runner.runner--cheer .runner-figure {
+    animation: winner-pulse 0.8s ease-in-out infinite alternate;
+  }
 }
 
 @keyframes hop {
@@ -136,9 +154,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track.is-running .racer-avatar,
-  .lane--winner .racer-avatar {
-    animation: none;
+  .racer-runner .runner-head,
+  .racer-runner .runner-figure {
+    animation: none !important;
   }
 }
 

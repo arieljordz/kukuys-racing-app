@@ -1,6 +1,6 @@
 .track {
   --lane-min: 26px;
-  --gate-w: clamp(64px, 17vw, 190px);
+  --gate-w: clamp(88px, 28vw, 150px);
   --finish-w: 12px;
   height: 100%;
   overflow: hidden;
@@ -48,7 +48,7 @@
   background: var(--ink);
   color: #fff;
   border-right: 4px solid #fff;
-  font-size: clamp(10px, 40cqh, 18px);
+  font-size: clamp(11px, 40cqh, 18px);
 }
 
 .lane-num {
@@ -168,4 +168,26 @@
 .track-empty-text {
   color: var(--ink-soft);
   margin-bottom: 0.4rem;
+}
+
+@media (min-width: 768px) {
+  .track {
+    --gate-w: clamp(120px, 17vw, 200px);
+  }
+}
+
+/* Phones: drop the lane number so names get the room. */
+@media (max-width: 479px) {
+  .lane-num {
+    display: none;
+  }
+  .lane-gate {
+    font-size: clamp(11px, 36cqh, 15px);
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .track {
+    --lane-min: 24px;
+  }
 }

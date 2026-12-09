@@ -115,3 +115,10 @@
     min-height: 38px;
   }
 }
+
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1099px) {
+  .hud-leader {
+    display: block;
+    max-width: 30vw;
+  }
+}

@@ -58,3 +58,17 @@
       "track board";
   }
 }
+
+/* Phone landscape: too short for the board, use the leader line. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1099px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "hud"
+      "track";
+  }
+  .stage .board {
+    display: none;
+  }
+}

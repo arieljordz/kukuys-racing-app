@@ -27,7 +27,7 @@
   display: flex;
   gap: 0.5rem;
   min-width: 0;
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .board-row {
@@ -39,7 +39,7 @@
   border-radius: 999px;
   background: #f3f9ff;
   min-width: 0;
-  flex: none;
+  flex: 0 1 auto;
   max-width: 200px;
 }
 
@@ -83,5 +83,34 @@
   }
   .board-avatar {
     --size: 36px;
+  }
+}
+
+/* Tablet strip: give the chips the room, keep the title for screen readers. */
+@media (max-width: 1099px) {
+  .board-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .board-list {
+    flex: 1;
+  }
+  .board-row {
+    flex: 1 1 0;
+    max-width: none;
+    min-width: 0;
+    gap: 0.3rem;
+    padding-right: 0.55rem;
+    font-size: 0.92rem;
+  }
+  .board-rank {
+    width: 1.1em;
+  }
+  .board-avatar {
+    --size: 24px;
   }
 }

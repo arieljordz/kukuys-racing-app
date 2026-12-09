@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -8,9 +8,12 @@ import RaceTrack from "./components/RaceTrack";
 import Leaderboard from "./components/Leaderboard";
 import Countdown from "./components/Countdown";
 import SettingsDrawer from "./components/SettingsDrawer";
+import WinnerOverlay from "./components/WinnerOverlay";
 import { useRace } from "./hooks/useRace";
 import { useFullscreen } from "./hooks/useFullscreen";
+import { useReducedMotion } from "./hooks/useMediaQuery";
 import { toPlayers } from "./lib/players";
+import { sound } from "./lib/sound";
 import {
   loadDuration,
   loadMuted,
@@ -27,7 +30,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [muted, setMuted] = useState(loadMuted);
   const [removed, setRemoved] = useState(() => new Set());
+  const [showWinner, setShowWinner] = useState(false);
+  const [startRequest, setStartRequest] = useState(0);
   const fullscreen = useFullscreen();
+  const reducedMotion = useReducedMotion();
 
   const allPlayers = useMemo(() => toPlayers(names), [names]);
   const playersById = useMemo(
@@ -39,15 +45,62 @@ export default function App() {
     [allPlayers, removed]
   );
 
-  const race = useRace({ players, durationSec: duration });
+  const race = useRace({
+    players,
+    durationSec: duration,
+    onCount: sound.countdown,
+    onOvertake: sound.quack,
+    onFinish: () => {
+      sound.applause();
+      setShowWinner(true);
+    },
+  });
+  const { phase, start: startRace } = race;
 
-  const handleStart = useCallback(() => {
+  // Music follows the race phase.
+  useEffect(() => {
+    if (phase === "running") sound.playMusic();
+    else if (phase === "paused") sound.pauseMusic();
+    else sound.stopMusic();
+  }, [phase]);
+
+  useEffect(() => {
+    sound.setMuted(muted);
+  }, [muted]);
+
+  const beginRace = useCallback(() => {
+    sound.unlock();
+    sound.stopApplause();
+    setShowWinner(false);
+    startRace();
+  }, [startRace]);
+
+  const handleStart = () => {
     if (!players.length) {
       toast.warning("Add players in Settings to start the race.");
       return;
     }
-    race.start();
-  }, [players.length, race]);
+    beginRace();
+  };
+
+  // "Remove winner & race again": wait for the new player list to reach the
+  // race hook before starting.
+  useEffect(() => {
+    if (startRequest > 0) beginRace();
+  }, [startRequest, beginRace]);
+
+  const removeWinnerAndRace = () => {
+    const winnerId = race.result?.winnerId;
+    if (!winnerId) return;
+    setRemoved((prev) => new Set(prev).add(winnerId));
+    setShowWinner(false);
+    setStartRequest((n) => n + 1);
+  };
+
+  const handleReset = () => {
+    sound.stopApplause();
+    race.reset();
+  };
 
   const saveSettings = ({ names: nextNames, duration: nextDuration }) => {
     saveNames(nextNames);
@@ -60,10 +113,9 @@ export default function App() {
   };
 
   const toggleMute = () => {
-    setMuted((m) => {
-      saveMuted(!m);
-      return !m;
-    });
+    const next = !muted;
+    setMuted(next);
+    saveMuted(next);
   };
 
   const leaderId =
@@ -88,7 +140,7 @@ export default function App() {
           onStart={handleStart}
           onPause={race.pause}
           onResume={race.resume}
-          onReset={race.reset}
+          onReset={handleReset}
           onRestoreAll={() => setRemoved(new Set())}
         />
         <div className="stage-track">
@@ -108,6 +160,18 @@ export default function App() {
           phase={race.phase}
         />
       </main>
+
+      {showWinner && race.result && (
+        <WinnerOverlay
+          result={race.result}
+          playersById={playersById}
+          reducedMotion={reducedMotion}
+          canRemove={players.length > 1}
+          onRaceAgain={beginRace}
+          onRemoveAndRace={removeWinnerAndRace}
+          onClose={() => setShowWinner(false)}
+        />
+      )}
 
       {settingsOpen && (
         <SettingsDrawer

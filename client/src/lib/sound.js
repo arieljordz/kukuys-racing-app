@@ -2,7 +2,7 @@
 // overtake whoosh, footsteps, finish fanfare) is synthesised with Web Audio,
 // so nothing is loaded from other sites.
 
-const WHOOSH_GAP_MS = 700;
+const WHOOSH_GAP_MS = 1200;
 const FINAL_STRETCH_RATE = 1.15;
 const APPLAUSE_DELAY_MS = 900;
 

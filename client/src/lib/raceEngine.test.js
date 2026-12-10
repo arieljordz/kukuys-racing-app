@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createRacePlan,
+  pickWinnerIndex,
   planRunout,
   positionAt,
   runoutPositionAt,
@@ -14,19 +15,24 @@ const makePlayers = (n) =>
 
 describe("createRacePlan", () => {
   it("draws winners uniformly at random", () => {
-    const players = makePlayers(12);
+    const n = 12;
     const rng = seededRandom(42);
-    const counts = Object.fromEntries(players.map((p) => [p.id, 0]));
+    const counts = Array(n).fill(0);
     const runs = 24000;
-    for (let i = 0; i < runs; i++) counts[createRacePlan(players, rng).winnerId]++;
+    for (let i = 0; i < runs; i++) counts[pickWinnerIndex(n, rng)]++;
 
-    const expected = runs / players.length;
+    const expected = runs / n;
     // Chi-square with 11 degrees of freedom; 31.26 is the p = 0.001 critical value.
-    const chi = Object.values(counts).reduce(
-      (sum, c) => sum + (c - expected) ** 2 / expected,
-      0
-    );
+    const chi = counts.reduce((sum, c) => sum + (c - expected) ** 2 / expected, 0);
     expect(chi).toBeLessThan(31.26);
+  });
+
+  it("uses that draw to pick the plan's winner", () => {
+    const players = makePlayers(9);
+    for (let seed = 1; seed <= 30; seed++) {
+      const index = pickWinnerIndex(players.length, seededRandom(seed));
+      expect(createRacePlan(players, seededRandom(seed)).winnerId).toBe(players[index].id);
+    }
   });
 
   it("puts the winner exactly on the line at the end and everyone else behind", () => {
@@ -78,6 +84,59 @@ describe("createRacePlan", () => {
 
   it("rejects an empty race", () => {
     expect(() => createRacePlan([])).toThrow();
+  });
+});
+
+describe("race pacing", () => {
+  // One shared batch of seeded races for the statistical checks.
+  const players = makePlayers(10);
+  const rng = seededRandom(2024);
+  const plans = Array.from({ length: 1200 }, () => createRacePlan(players, rng));
+  const leads = (plan, t) => standingsAt(plan, t)[0] === plan.winnerId;
+  const share = (pred) => plans.filter(pred).length / plans.length;
+
+  it("lets the winner lead early only about as often as chance", () => {
+    // Chance is 1 in 10, plus the ~5% of wire-to-wire wins.
+    for (const t of [0.15, 0.3, 0.5]) {
+      const p = share((plan) => leads(plan, t));
+      expect(p).toBeGreaterThan(0.08);
+      expect(p).toBeLessThan(0.2);
+    }
+  });
+
+  it("has a wire-to-wire winner in about 5% of races", () => {
+    const wire = plans.filter((plan) => plan.lockAt === 0);
+    expect(wire.length / plans.length).toBeGreaterThan(0.03);
+    expect(wire.length / plans.length).toBeLessThan(0.07);
+    for (const plan of wire) {
+      for (let t = 0.06; t < 1; t += 0.02) expect(leads(plan, t)).toBe(true);
+    }
+  });
+
+  it("otherwise has the winner take the lead for good between 75% and 97%", () => {
+    for (const plan of plans.filter((p) => p.lockAt > 0)) {
+      expect(plan.lockAt).toBeGreaterThanOrEqual(0.81);
+      expect(plan.lockAt).toBeLessThanOrEqual(0.97);
+      for (let t = plan.lockAt; t < 1; t += 0.005) expect(leads(plan, t)).toBe(true);
+    }
+    // ...and is usually not already in front before the move starts.
+    expect(share((plan) => plan.lockAt > 0 && leads(plan, plan.lockAt - 0.07))).toBeLessThan(0.35);
+  });
+
+  it("keeps the whole field within 10% of the track until 65% of the race", () => {
+    for (const plan of plans.slice(0, 300)) {
+      for (let t = 0; t <= 0.65; t += 0.01) {
+        const pos = players.map((p) => positionAt(plan, p.id, t));
+        expect(Math.max(...pos) - Math.min(...pos)).toBeLessThanOrEqual(0.1);
+      }
+    }
+  });
+
+  it("never finishes anyone behind 80% of the track, even in a crowd", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const plan = createRacePlan(makePlayers(50), seededRandom(seed));
+      for (const id of plan.finishOrder) expect(plan.finals[id]).toBeGreaterThanOrEqual(0.8 - 1e-12);
+    }
   });
 });
 

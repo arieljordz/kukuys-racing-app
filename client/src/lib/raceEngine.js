@@ -1,13 +1,35 @@
 // Pure race-planning logic. No React, no DOM.
 //
-// The winner is drawn uniformly at random when the race starts. Each racer then
-// gets a pre-computed, always-forward path whose speed varies over time, so the
-// race has surges and overtakes but ends exactly at the planned result when the
-// timer runs out (t = 1).
+// The winner is drawn uniformly at random when the race starts, and every
+// racer's finishing spot is fixed then too. Each racer gets a pre-computed,
+// always-forward path sampled on a fine grid:
+//
+//   - For the first PACK_UNTIL of the race the whole field runs as a bunched
+//     pack. Everyone surges and drops back at random, so the order keeps
+//     shuffling and anyone can lead, the eventual winner no more than chance.
+//   - After that the planned gaps open up. The winner runs like one of the top
+//     contenders until a decisive move that ends at a random moment in
+//     LOCK_FROM..LOCK_TO, after which they lead for good (in WIRE_TO_WIRE of
+//     races they lead from the start instead).
+//   - At t = 1 (the timer runs out) everyone is exactly at their planned spot.
 
-const SEGMENTS = 10; // speed control points across the race
-const MIN_SPEED = 0.45;
-const MAX_SPEED = 1.55;
+const STEPS = 600; // grid samples across the race
+const PACK_UNTIL = 0.65; // the field stays bunched until here
+const SURGE = 0.035; // how far a racer drifts ahead of / behind the pack
+const SURGE_EVERY = 0.18; // race progress between surge changes
+const SURGES_FADE = 0.8; // surges keep shuffling the order until here, then settle
+const LAUNCH = 0.12; // surges fade in over the start
+const SPREAD_EASE = 0.3; // share of the spread phase spent easing in
+// The decisive move ends in LOCK_FROM..LOCK_TO, so it starts at 0.75 or later.
+const LOCK_FROM = 0.81;
+const LOCK_TO = 0.97;
+const LOCK_RAMP = 0.06; // how long the winner's decisive move takes
+const LEAD_MARGIN = 0.003; // how far ahead the winner stays once locked
+const WIRE_TO_WIRE = 0.05;
+const CONTENDERS = 3; // before the move, the winner runs like one of the top N others
+const RUNNER_UP_GAP = [0.006, 0.03];
+const FIELD_GAP = [0.004, 0.035];
+const LAST_PLACE_MIN = 0.8; // nobody finishes further back than this
 
 /** Uniform random number in [0, 1) using the crypto API when available. */
 export function cryptoRandom() {
@@ -32,6 +54,11 @@ export function seededRandom(seed) {
 }
 
 const between = (rng, min, max) => min + rng() * (max - min);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const smoothstep = (x) => {
+  const c = clamp01(x);
+  return c * c * (3 - 2 * c);
+};
 
 /** Fisher–Yates shuffle returning a new array. */
 export function shuffle(items, rng = cryptoRandom) {
@@ -43,74 +70,157 @@ export function shuffle(items, rng = cryptoRandom) {
   return out;
 }
 
-/**
- * Builds one racer's path: speeds at SEGMENTS + 1 knots, linearly interpolated,
- * integrated into a piecewise-quadratic distance curve scaled to `finish`.
- */
-function buildTrack(finish, rng) {
-  const speeds = Array.from({ length: SEGMENTS + 1 }, () =>
-    between(rng, MIN_SPEED, MAX_SPEED)
-  );
-  speeds[0] *= 0.6; // gentle launch off the line
-  const dt = 1 / SEGMENTS;
-  const cum = [0];
-  for (let i = 0; i < SEGMENTS; i++) {
-    cum.push(cum[i] + ((speeds[i] + speeds[i + 1]) / 2) * dt);
-  }
-  const scale = finish / cum[SEGMENTS];
-  return { speeds, cum, scale, finish };
+/** Finishing distances: winner on the line, the rest behind with random gaps. */
+function planFinals(winnerId, others, rng) {
+  const finals = { [winnerId]: 1 };
+  if (!others.length) return finals;
+  const runnerUp = 1 - between(rng, ...RUNNER_UP_GAP);
+  finals[others[0].id] = runnerUp;
+  const gaps = others.slice(1).map(() => between(rng, ...FIELD_GAP));
+  const total = gaps.reduce((a, b) => a + b, 0);
+  // Squeeze the gaps so last place still finishes at LAST_PLACE_MIN or better.
+  const k = Math.min(1, (runnerUp - LAST_PLACE_MIN) / (total || 1));
+  let d = runnerUp;
+  others.slice(1).forEach((p, i) => {
+    d -= gaps[i] * k;
+    finals[p.id] = d;
+  });
+  return finals;
 }
 
-function trackPosition(track, t) {
-  if (t <= 0) return 0;
-  if (t >= 1) return track.finish;
-  const dt = 1 / SEGMENTS;
-  const i = Math.min(Math.floor(t / dt), SEGMENTS - 1);
-  const u = t - i * dt;
-  const s0 = track.speeds[i];
-  const s1 = track.speeds[i + 1];
-  const d = track.cum[i] + s0 * u + ((s1 - s0) / (2 * dt)) * u * u;
-  return d * track.scale;
+/** Shared pace of the pack: a gentle launch, then steady. 0 → 1 over the race. */
+function packPace() {
+  const pace = new Float64Array(STEPS + 1);
+  let sum = 0;
+  for (let k = 1; k <= STEPS; k++) {
+    const t = (k - 0.5) / STEPS;
+    sum += Math.min(1, 0.5 + t / 0.16);
+    pace[k] = sum;
+  }
+  for (let k = 1; k <= STEPS; k++) pace[k] /= sum;
+  return pace;
 }
+
+/** Smooth random drift in [-SURGE, SURGE]: random knots, cosine-blended. */
+function surges(rng) {
+  const knots = Array.from(
+    { length: Math.ceil(1 / SURGE_EVERY) + 2 },
+    () => between(rng, -SURGE, SURGE)
+  );
+  const phase = rng() * SURGE_EVERY; // so knots don't line up across racers
+  return (t) => {
+    const x = (t + phase) / SURGE_EVERY;
+    const i = Math.floor(x);
+    const u = (1 - Math.cos((x - i) * Math.PI)) / 2;
+    return knots[i] + (knots[i + 1] - knots[i]) * u;
+  };
+}
+
+/** Surge strength over the race: fades in at the start, out after the pack. */
+function surgeWeight(t) {
+  if (t < SURGES_FADE) return smoothstep(t / LAUNCH);
+  return 1 - smoothstep((t - SURGES_FADE) / (1 - SURGES_FADE));
+}
+
+/** How much of the planned gap is open at t: 0 in the pack, 1 at the end. */
+function spreadShare(t) {
+  const u = clamp01((t - PACK_UNTIL) / (1 - PACK_UNTIL));
+  const c = SPREAD_EASE;
+  return u < c ? (u * u) / (2 * c) / (1 - c / 2) : (u - c / 2) / (1 - c / 2);
+}
+
+/** Running maximum, then capped at the finish: never backwards, ends on time. */
+function forwardOnly(pos, finish) {
+  let best = 0;
+  for (let k = 0; k <= STEPS; k++) {
+    best = Math.max(best, pos[k]);
+    pos[k] = Math.min(best, finish);
+  }
+  pos[0] = 0;
+  pos[STEPS] = finish;
+  return pos;
+}
+
+/** The winner's index, uniformly at random. The first draw of every plan. */
+export const pickWinnerIndex = (count, rng = cryptoRandom) =>
+  Math.floor(rng() * count);
 
 /**
  * Plans a race.
  * @param {Array<{id: string}>} players
  * @param {() => number} rng uniform [0,1) generator
- * @returns {{ winnerId, finishOrder: string[], finals: Record<string, number>, tracks }}
+ * @returns {{ winnerId, finishOrder: string[], finals: Record<string, number>, tracks, lockAt: number }}
  */
 export function createRacePlan(players, rng = cryptoRandom) {
   if (!players.length) throw new Error("Cannot plan a race with no players");
 
-  const winnerIndex = Math.floor(rng() * players.length);
+  const winnerIndex = pickWinnerIndex(players.length, rng);
   const winner = players[winnerIndex];
   const others = shuffle(
     players.filter((_, i) => i !== winnerIndex),
     rng
   );
+  const finals = planFinals(winner.id, others, rng);
+  const pace = (packPace.cached ??= packPace());
 
-  // Close finish: runner-up just behind, the rest spread out behind them.
-  const finals = { [winner.id]: 1 };
-  let d = 1;
-  others.forEach((p, i) => {
-    d -= i === 0 ? between(rng, 0.006, 0.03) : between(rng, 0.004, 0.035);
-    finals[p.id] = Math.max(d, 0.55);
-  });
+  // `behind(t)`: how far the racer has dropped back from the pack by t.
+  const raw = (behind) => {
+    const drift = surges(rng);
+    const pos = new Float64Array(STEPS + 1);
+    for (let k = 0; k <= STEPS; k++) {
+      const t = k / STEPS;
+      pos[k] = pace[k] + surgeWeight(t) * drift(t) - behind(t);
+    }
+    return pos;
+  };
 
   const tracks = {};
-  for (const p of players) tracks[p.id] = buildTrack(finals[p.id], rng);
+  const front = new Float64Array(STEPS + 1); // furthest of the others at each step
+  for (const p of others) {
+    const gap = 1 - finals[p.id];
+    const pos = forwardOnly(raw((t) => spreadShare(t) * gap), finals[p.id]);
+    tracks[p.id] = pos;
+    for (let k = 0; k <= STEPS; k++) if (pos[k] > front[k]) front[k] = pos[k];
+  }
+
+  // Until their decisive move the winner runs like one of the top contenders
+  // (dropping back as one of them would), so the lead stays open. From the
+  // move on they are pulled clear of whoever is in front and close on the line.
+  const wireToWire = rng() < WIRE_TO_WIRE;
+  const lockAt = wireToWire ? 0 : between(rng, LOCK_FROM, LOCK_TO);
+  const moveFrom = lockAt - LOCK_RAMP;
+  const decoy = others.length
+    ? 1 - finals[others[Math.floor(rng() * Math.min(CONTENDERS, others.length))].id]
+    : 0;
+  const own = raw((t) =>
+    wireToWire ? 0 : spreadShare(t) * decoy * (1 - smoothstep((t - moveFrom) / (1 - moveFrom)))
+  );
+  for (let k = 1; k <= STEPS; k++) {
+    const t = k / STEPS;
+    const pull = wireToWire ? 1 : smoothstep((t - moveFrom) / LOCK_RAMP);
+    if (pull <= 0) continue;
+    const margin = LEAD_MARGIN * smoothstep(t / LAUNCH);
+    own[k] += Math.max(0, front[k] + margin - own[k]) * pull;
+  }
+  tracks[winner.id] = forwardOnly(own, 1);
 
   return {
     winnerId: winner.id,
     finishOrder: [winner.id, ...others.map((p) => p.id)],
     finals,
     tracks,
+    lockAt,
   };
 }
 
 /** Distance (0..1 of the track) of a racer at race progress t (0..1). */
 export function positionAt(plan, id, t) {
-  return trackPosition(plan.tracks[id], t);
+  const pos = plan.tracks[id];
+  if (t <= 0) return 0;
+  if (t >= 1) return pos[STEPS];
+  const x = t * STEPS;
+  const k = Math.floor(x);
+  return pos[k] + (pos[k + 1] - pos[k]) * (x - k);
 }
 
 // ---- run-out past the finish line -----------------------------------------
@@ -126,10 +236,15 @@ export const runoutEase = (u) => {
   return 1 - (1 - c) * (1 - c);
 };
 
-/** A racer's speed at the end of the race, in track lengths per second. */
+/**
+ * A racer's speed over the last stretch of the race, in track lengths per
+ * second. Averaged over a short window so a brief stall doesn't read as zero.
+ */
 function finalSpeed(plan, id, durationSec) {
-  const track = plan.tracks[id];
-  return (track.speeds[SEGMENTS] * track.scale) / durationSec;
+  const pos = plan.tracks[id];
+  const window = Math.round(STEPS * 0.05);
+  const perT = (pos[STEPS] - pos[STEPS - window]) / (window / STEPS);
+  return perT / durationSec;
 }
 
 /**

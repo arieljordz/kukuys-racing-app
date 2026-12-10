@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   createRacePlan,
+  planRunout,
   positionAt,
+  runoutPositionAt,
   seededRandom,
   shuffle,
   standingsAt,
@@ -76,6 +78,55 @@ describe("createRacePlan", () => {
 
   it("rejects an empty race", () => {
     expect(() => createRacePlan([])).toThrow();
+  });
+});
+
+describe("planRunout", () => {
+  const opts = { durationSec: 30, runoutSec: 1.3, minOverrun: 0.1, maxOverrun: 0.15 };
+
+  it("carries the winner past the line, within the room left", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const plan = createRacePlan(makePlayers(12), seededRandom(seed));
+      for (const durationSec of [5, 30, 120]) {
+        const ends = planRunout(plan, { ...opts, durationSec });
+        expect(ends[plan.winnerId]).toBeGreaterThanOrEqual(1 + opts.minOverrun - 1e-12);
+        expect(ends[plan.winnerId]).toBeLessThanOrEqual(1 + opts.maxOverrun + 1e-12);
+      }
+    }
+  });
+
+  it("keeps the finish order the whole way and never moves anyone back", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const plan = createRacePlan(makePlayers(20), seededRandom(seed));
+      for (const durationSec of [5, 30, 120]) {
+        const ends = planRunout(plan, { ...opts, durationSec });
+        for (let u = 0; u <= 1.0001; u += 0.05) {
+          const pos = plan.finishOrder.map((id) => runoutPositionAt(plan, ends, id, u));
+          for (let i = 1; i < pos.length; i++) {
+            expect(pos[i]).toBeLessThanOrEqual(pos[i - 1]);
+          }
+          plan.finishOrder.forEach((id, i) =>
+            expect(pos[i]).toBeGreaterThanOrEqual(plan.finals[id])
+          );
+        }
+      }
+    }
+  });
+
+  it("starts where the race ended and stops at the planned end", () => {
+    const plan = createRacePlan(makePlayers(6), seededRandom(11));
+    const ends = planRunout(plan, opts);
+    for (const id of plan.finishOrder) {
+      expect(runoutPositionAt(plan, ends, id, 0)).toBe(plan.finals[id]);
+      expect(runoutPositionAt(plan, ends, id, 1)).toBeCloseTo(ends[id], 12);
+      expect(runoutPositionAt(plan, ends, id, 2)).toBeCloseTo(ends[id], 12);
+    }
+  });
+
+  it("stays on the line when there is no room past it", () => {
+    const plan = createRacePlan(makePlayers(4), seededRandom(2));
+    const ends = planRunout(plan, { ...opts, maxOverrun: 0 });
+    expect(ends[plan.winnerId]).toBe(1);
   });
 });
 

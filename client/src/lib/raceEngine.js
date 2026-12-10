@@ -113,6 +113,67 @@ export function positionAt(plan, id, t) {
   return trackPosition(plan.tracks[id], t);
 }
 
+// ---- run-out past the finish line -----------------------------------------
+//
+// When the timer ends the winner is on the line. Everyone then keeps running
+// for a short run-out and slows to a stop. All racers share one easing curve,
+// and their end points keep the finish order, so nobody overtakes after the
+// winner has crossed.
+
+/** Ease-out used by the run-out: starts at full speed, ends at rest. */
+export const runoutEase = (u) => {
+  const c = Math.min(1, Math.max(0, u));
+  return 1 - (1 - c) * (1 - c);
+};
+
+/** A racer's speed at the end of the race, in track lengths per second. */
+function finalSpeed(plan, id, durationSec) {
+  const track = plan.tracks[id];
+  return (track.speeds[SEGMENTS] * track.scale) / durationSec;
+}
+
+/**
+ * Plans where every racer comes to rest after the winner crosses.
+ * Distances are in track lengths (the finish line is at 1).
+ *
+ * @param {object} plan from createRacePlan
+ * @param {object} opts
+ * @param {number} opts.durationSec race length, to turn speeds into per-second
+ * @param {number} opts.runoutSec how long the run-out lasts
+ * @param {number} opts.minOverrun how far past the line the winner must stop
+ * @param {number} opts.maxOverrun the furthest the winner may go (room left)
+ * @param {number} [opts.gap] smallest distance kept between consecutive racers
+ * @returns {Record<string, number>} resting distance per racer id
+ */
+export function planRunout(
+  plan,
+  { durationSec, runoutSec, minOverrun, maxOverrun, gap = 0.004 }
+) {
+  // Ease-out starting at speed v covers v * T / 2 before stopping.
+  const raw = (id) => (finalSpeed(plan, id, durationSec) * runoutSec) / 2;
+  const winnerRaw = raw(plan.winnerId);
+  const winnerExtra = Math.max(0, Math.min(Math.max(winnerRaw, minOverrun), maxOverrun));
+  // Everyone is stretched by the same factor as the winner so the field moves alike.
+  const k = winnerRaw > 0 ? winnerExtra / winnerRaw : 0;
+
+  const ends = {};
+  let prev = Infinity;
+  for (const id of plan.finishOrder) {
+    const from = plan.finals[id];
+    const want = id === plan.winnerId ? from + winnerExtra : from + raw(id) * k;
+    const end = Math.max(from, Math.min(want, prev - gap));
+    ends[id] = end;
+    prev = end;
+  }
+  return ends;
+}
+
+/** Distance of a racer at run-out progress u (0 = crossing, 1 = at rest). */
+export function runoutPositionAt(plan, ends, id, u) {
+  const from = plan.finals[id];
+  return from + (ends[id] - from) * runoutEase(u);
+}
+
 /** Racer ids ordered by distance at progress t (leader first). */
 export function standingsAt(plan, t) {
   if (t >= 1) return [...plan.finishOrder];

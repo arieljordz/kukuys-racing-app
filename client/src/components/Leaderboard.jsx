@@ -7,7 +7,7 @@ export default function Leaderboard({ standings, playersById, phase }) {
   return (
     <aside className="board card" aria-label="Live ranking">
       <h2 className="board-title">
-        {phase === "finished" ? "Final top 5" : "Live top 5"}
+        {phase === "finished" || phase === "finishing" ? "Final top 5" : "Live top 5"}
       </h2>
       {rows.length === 0 ? (
         <p className="board-empty">Positions appear when the race starts.</p>

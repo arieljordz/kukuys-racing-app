@@ -24,6 +24,9 @@ import {
 } from "./lib/storage";
 import "./App.css";
 
+// After the run-out ends (about 1.3s after the winner crosses).
+const OVERLAY_DELAY_MS = 400;
+
 export default function App() {
   const [names, setNames] = useState(loadNames);
   const [duration, setDuration] = useState(loadDuration);
@@ -52,12 +55,16 @@ export default function App() {
     onOvertake: sound.whoosh,
     onStep: sound.footstep,
     onFinalStretch: sound.speedUpMusic,
-    onFinish: () => {
-      sound.finish();
-      setShowWinner(true);
-    },
+    onCross: sound.finish,
   });
   const { phase, start: startRace } = race;
+
+  // Let the field come to rest and the winner cheer before the overlay.
+  useEffect(() => {
+    if (phase !== "finished") return;
+    const id = setTimeout(() => setShowWinner(true), OVERLAY_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [phase]);
 
   // Music follows the race phase.
   useEffect(() => {
@@ -120,8 +127,7 @@ export default function App() {
     saveMuted(next);
   };
 
-  const leaderId =
-    race.phase === "finished" ? race.result?.winnerId : race.standings[0];
+  const leaderId = race.result?.winnerId ?? race.standings[0];
 
   return (
     <div className="app">
@@ -149,7 +155,7 @@ export default function App() {
           <RaceTrack
             players={players}
             phase={race.phase}
-            winnerId={race.phase === "finished" ? race.result?.winnerId : null}
+            winnerId={race.result?.winnerId ?? null}
             registerRacer={race.registerRacer}
             registerRun={race.registerRun}
             onAddPlayers={() => setSettingsOpen(true)}

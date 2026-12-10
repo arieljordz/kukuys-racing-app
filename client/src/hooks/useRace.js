@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createRacePlan, positionAt, standingsAt } from "../lib/raceEngine";
+import {
+  createRacePlan,
+  planRunout,
+  positionAt,
+  runoutPositionAt,
+  standingsAt,
+} from "../lib/raceEngine";
 
 const COUNT_STEPS = [3, 2, 1, "GO"];
 const COUNT_STEP_MS = 800;
 const UI_REFRESH_MS = 100; // React state updates (timer text, board) at 10 Hz
-const FINISH_INSET = 6; // px the racer's nose pokes into the finish strip
 const OVERTAKE_GRACE = 0.06; // ignore lead changes in the first moments
+// Finish line geometry: the line sits this share of the run area from the
+// right edge (at least FINISH_ROOM_RACERS racer widths), leaving room to run
+// through it. A racer "crosses" when their chest, CHEST of their width back
+// from the nose, is on the line.
+const FINISH_ROOM = 0.15;
+const FINISH_ROOM_RACERS = 1.4;
+const CHEST = 0.3;
+const EDGE_PAD = 4; // px kept clear at the right edge and past the line
+export const RUNOUT_MS = 1300; // slow-down after the winner crosses
+// Turf scrolls against each racer's run; TURF_TILE matches the CSS pattern.
+const TURF_SPEED = 1.2;
+const TURF_TILE = 80;
 // Average footfalls per second over a race, whatever the timer. Stride
 // length is derived from track length and race duration so legs never crawl.
 const CADENCE = 6;
@@ -15,7 +32,9 @@ const FINAL_STRETCH_MS = 5000;
  * Drives a race. Racer positions are written straight to the DOM every
  * animation frame (transform only), so React re-renders only for the HUD.
  *
- * Phases: idle → countdown → running ⇄ paused → finished.
+ * Phases: idle → countdown → running ⇄ paused → finishing → finished.
+ * "finishing" is the run-out: the winner has crossed the line when the timer
+ * hit zero (onCross), and the field is slowing to a stop (then onFinish).
  */
 export function useRace({
   players,
@@ -25,6 +44,7 @@ export function useRace({
   onOvertake,
   onStep,
   onFinalStretch,
+  onCross,
   onFinish,
 }) {
   const [phase, setPhase] = useState("idle");
@@ -46,10 +66,15 @@ export function useRace({
   const stepRef = useRef(0);
   const finalRef = useRef(false);
 
+  const runoutRef = useRef(null); // resting positions once the winner crosses
+  const crossedAtRef = useRef(0);
+
   const racerEls = useRef(new Map());
+  const turfEls = useRef(new Map());
   const refCallbacks = useRef(new Map());
   const runElRef = useRef(null);
   const runRef = useRef(0);
+  const overrunRef = useRef({ min: 0, max: 0 });
   const strideRef = useRef(20);
   const observerRef = useRef(null);
   const progressRef = useRef(null);
@@ -62,15 +87,24 @@ export function useRace({
       onOvertake,
       onStep,
       onFinalStretch,
+      onCross,
       onFinish,
     };
   });
 
   // ---- painting -----------------------------------------------------------
 
-  const paint = useCallback((t) => {
-    tRef.current = t;
+  /** Distance (track lengths, line at 1) of a racer at the current moment. */
+  const distanceOf = useCallback((id) => {
     const plan = planRef.current;
+    if (!plan?.tracks[id]) return 0;
+    if (runoutRef.current) {
+      return runoutPositionAt(plan, runoutRef.current.ends, id, runoutRef.current.u);
+    }
+    return positionAt(plan, id, tRef.current);
+  }, []);
+
+  const paintRacers = useCallback(() => {
     const run = runRef.current;
     const stride = Math.max(
       2,
@@ -78,25 +112,59 @@ export function useRace({
     );
     strideRef.current = stride;
     racerEls.current.forEach((el, id) => {
-      const p = plan?.tracks[id] ? positionAt(plan, id, t) : 0;
-      const px = p * run;
+      const px = distanceOf(id) * run;
       el.style.transform = `translate3d(${px.toFixed(2)}px,0,0)`;
       // Stride phase (radians) drives the stickman's run cycle in CSS.
       el.style.setProperty("--ph", ((px / stride) * Math.PI).toFixed(3));
+      // The lane's grass slides back as its racer runs.
+      const turf = turfEls.current.get(id);
+      if (turf) {
+        const off = (px * TURF_SPEED) % TURF_TILE;
+        turf.style.transform = `translate3d(${(-off).toFixed(2)}px,0,0)`;
+      }
     });
-    if (progressRef.current) {
-      progressRef.current.style.transform = `scaleX(${1 - t})`;
-    }
-  }, []);
+  }, [distanceOf]);
+
+  const paint = useCallback(
+    (t) => {
+      tRef.current = t;
+      paintRacers();
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${1 - t})`;
+      }
+    },
+    [paintRacers]
+  );
+
+  const paintRunout = useCallback(
+    (u) => {
+      if (runoutRef.current) runoutRef.current.u = u;
+      paintRacers();
+    },
+    [paintRacers]
+  );
 
   const measure = useCallback(() => {
     const runEl = runElRef.current;
     if (!runEl) return;
     const first = racerEls.current.values().next().value;
     const racerW = first ? first.offsetWidth : 0;
-    runRef.current = Math.max(0, runEl.clientWidth - racerW - FINISH_INSET);
-    paint(tRef.current);
-  }, [paint]);
+    const width = runEl.clientWidth;
+    const lineX = Math.round(
+      width - Math.max(width * FINISH_ROOM, racerW * FINISH_ROOM_RACERS)
+    );
+    // At distance 1 the racer's chest is on the line.
+    const run = Math.max(1, lineX - (1 - CHEST) * racerW);
+    runRef.current = run;
+    overrunRef.current = {
+      // whole body past the line...
+      min: (lineX + EDGE_PAD) / run - 1,
+      // ...without leaving the lane.
+      max: Math.max(0, (width - EDGE_PAD - racerW) / run - 1),
+    };
+    runEl.closest(".track")?.style.setProperty("--finish-x", `${lineX}px`);
+    paintRacers();
+  }, [paintRacers]);
 
   const observer = useCallback(() => {
     if (!observerRef.current && typeof ResizeObserver !== "undefined") {
@@ -128,11 +196,16 @@ export function useRace({
         cb = (el) => {
           if (!el) return;
           racerEls.current.set(id, el);
+          const turf = el.parentElement?.querySelector(".lane-turf");
+          if (turf) turfEls.current.set(id, turf);
           observer()?.observe(el);
           measure();
           return () => {
             observer()?.unobserve(el);
-            if (racerEls.current.get(id) === el) racerEls.current.delete(id);
+            if (racerEls.current.get(id) === el) {
+              racerEls.current.delete(id);
+              turfEls.current.delete(id);
+            }
           };
         };
         refCallbacks.current.set(id, cb);
@@ -149,17 +222,58 @@ export function useRace({
     timersRef.current = [];
   };
 
-  const finish = useCallback(() => {
-    cancelAnimationFrame(rafRef.current);
-    const plan = planRef.current;
-    elapsedRef.current = durationRef.current;
-    paint(1);
-    setTimeLeft(0);
-    setStandings(plan.finishOrder.slice(0, 5));
-    setResult({ winnerId: plan.winnerId, finishOrder: plan.finishOrder });
-    setPhase("finished");
-    callbacks.current.onFinish?.(plan);
-  }, [paint]);
+  /** Run-out: the field slows to a stop past the line, then the race ends. */
+  const runout = useCallback(() => {
+    const tick = (now) => {
+      const plan = planRef.current;
+      if (!plan || !runoutRef.current) return;
+      const u = Math.min(1, (now - crossedAtRef.current) / RUNOUT_MS);
+      paintRunout(u);
+
+      // Footsteps carry on with the winner's stride, fading as they slow.
+      const px = distanceOf(plan.winnerId) * runRef.current;
+      const step = Math.floor(px / strideRef.current);
+      if (step > stepRef.current) {
+        stepRef.current = step;
+        callbacks.current.onStep?.(1 - u);
+      }
+
+      if (u >= 1) {
+        setPhase("finished");
+        callbacks.current.onFinish?.(plan);
+        return;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }, [paintRunout, distanceOf]);
+
+  /** The timer hit zero: the winner's chest is on the line. */
+  const cross = useCallback(
+    (now) => {
+      const plan = planRef.current;
+      elapsedRef.current = durationRef.current;
+      paint(1);
+      const { min, max } = overrunRef.current;
+      runoutRef.current = {
+        u: 0,
+        ends: planRunout(plan, {
+          durationSec: durationRef.current / 1000,
+          runoutSec: RUNOUT_MS / 1000,
+          minOverrun: min,
+          maxOverrun: max,
+        }),
+      };
+      crossedAtRef.current = now;
+      setTimeLeft(0);
+      setStandings(plan.finishOrder.slice(0, 5));
+      setResult({ winnerId: plan.winnerId, finishOrder: plan.finishOrder });
+      setPhase("finishing");
+      callbacks.current.onCross?.(plan);
+      runout();
+    },
+    [paint, runout]
+  );
 
   const loop = useCallback(() => {
     const tick = (now) => {
@@ -170,7 +284,7 @@ export function useRace({
       paint(t);
 
       if (t >= 1) {
-        finish();
+        cross(now);
         return;
       }
 
@@ -209,12 +323,13 @@ export function useRace({
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
-  }, [paint, finish]);
+  }, [paint, cross]);
 
   const reset = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
     clearTimers();
     planRef.current = null;
+    runoutRef.current = null;
     elapsedRef.current = 0;
     leaderRef.current = null;
     stepRef.current = 0;
@@ -234,6 +349,7 @@ export function useRace({
     clearTimers();
 
     planRef.current = createRacePlan(list);
+    runoutRef.current = null;
     elapsedRef.current = 0;
     leaderRef.current = null;
     stepRef.current = 0;
@@ -266,14 +382,14 @@ export function useRace({
   }, [paint, loop]);
 
   const pause = useCallback(() => {
-    if (!planRef.current) return;
+    if (!planRef.current || runoutRef.current) return;
     cancelAnimationFrame(rafRef.current);
     elapsedRef.current += performance.now() - startedAtRef.current;
     setPhase("paused");
   }, []);
 
   const resume = useCallback(() => {
-    if (!planRef.current) return;
+    if (!planRef.current || runoutRef.current) return;
     startedAtRef.current = performance.now();
     setPhase("running");
     loop();

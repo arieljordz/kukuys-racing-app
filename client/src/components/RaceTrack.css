@@ -34,8 +34,19 @@
   border-bottom: 0;
 }
 
-.lane--winner {
-  background: var(--yellow) !important;
+.lane.lane--winner {
+  background: var(--yellow);
+}
+
+/* The winner's lane flashes as they cross the line. */
+.track.is-finishing .lane--winner {
+  animation: lane-flash 0.3s ease-in-out 3;
+}
+
+@keyframes lane-flash {
+  50% {
+    background: #fff;
+  }
 }
 
 /* Starting gate with lane number and name. */
@@ -79,27 +90,104 @@
   }
 }
 
-/* Running area with a checkered finish strip on the right. */
+/* Running area. The checkered finish line sits at --finish-x (set by the race
+   hook from the lane width), leaving turf past it to run through. */
 .lane-run {
   position: relative;
   display: flex;
   align-items: center;
   min-width: 0;
+  overflow-x: clip;
 }
 
 .lane-run::after {
   content: "";
   position: absolute;
   top: 0;
-  right: 0;
   bottom: 0;
+  left: calc(var(--finish-x, 85%) - var(--finish-w) / 2);
   width: var(--finish-w);
   background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 12px 12px;
 }
 
+/* Mowed stripes and grass tufts, slid back by the race hook as the lane's
+   racer runs. The tile is 80px wide (TURF_TILE in useRace). */
+.lane-turf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% + 80px);
+  pointer-events: none;
+  will-change: transform;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28'%3E%3Cg fill='none' stroke-width='1.6' stroke-linecap='round'%3E%3Cg stroke='%23fff' stroke-opacity='.3'%3E%3Cpath d='M14 20l-3-6M14 20v-7M14 20l3-6M56 10l-2.5-5M56 10V4M56 10l2.5-5'/%3E%3C/g%3E%3Cg stroke='%23000' stroke-opacity='.15'%3E%3Cpath d='M35 26l-2-4M35 26v-5M35 26l2-4M71 21l-2-4M71 21l2-4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")
+      0 50% / 80px 28px repeat,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.09) 0 50%, rgba(0, 0, 0, 0.05) 50% 100%)
+      0 0 / 80px 100% repeat-x;
+}
+
+/* Finish tape across the line. The winner snaps it; the rest of it drops. */
+.lane-tape {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--finish-x, 85%) - 2px);
+  width: 4px;
+  pointer-events: none;
+  transition: opacity 0.4s ease-out;
+}
+
+.lane-tape-half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  background: repeating-linear-gradient(#ef476f 0 6px, #fff 6px 12px);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.lane-tape-half--top {
+  top: 0;
+  transform-origin: 50% 0;
+}
+
+.lane-tape-half--bottom {
+  bottom: 0;
+  transform-origin: 50% 100%;
+}
+
+.track.is-finishing .lane--winner .lane-tape-half--top {
+  animation: tape-snap-top 0.6s ease-out forwards;
+}
+
+.track.is-finishing .lane--winner .lane-tape-half--bottom {
+  animation: tape-snap-bottom 0.6s ease-out forwards;
+}
+
+.track.is-finishing .lane:not(.lane--winner) .lane-tape,
+.track.is-finished .lane-tape {
+  opacity: 0;
+}
+
+@keyframes tape-snap-top {
+  to {
+    transform: rotate(-75deg) scaleY(0.8);
+    opacity: 0;
+  }
+}
+
+@keyframes tape-snap-bottom {
+  to {
+    transform: rotate(75deg) scaleY(0.8);
+    opacity: 0;
+  }
+}
+
 .racer {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex: none;
   will-change: transform;
 }
@@ -153,10 +241,33 @@
   }
 }
 
+/* Tiny lanes: a thinner tape. */
+@container (max-height: 30px) {
+  .lane-tape {
+    left: calc(var(--finish-x, 85%) - 1.5px);
+    width: 3px;
+  }
+  .lane-tape-half {
+    background-size: 100% 8px;
+    background-image: repeating-linear-gradient(#ef476f 0 4px, #fff 4px 8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .racer-runner .runner-head,
-  .racer-runner .runner-figure {
+  .racer-runner .runner-figure,
+  .lane,
+  .lane-tape-half {
     animation: none !important;
+  }
+  .lane-turf {
+    transform: none !important;
+  }
+  .lane-tape {
+    transition: none;
+  }
+  .track.is-finishing .lane-tape {
+    opacity: 0;
   }
 }
 

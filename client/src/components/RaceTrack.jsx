@@ -7,6 +7,7 @@ const POSE = {
   countdown: "ready",
   running: "run",
   paused: "run",
+  finishing: "run",
   finished: null,
 };
 
@@ -50,6 +51,11 @@ export default function RaceTrack({
               </span>
             </div>
             <div className="lane-run" ref={i === 0 ? registerRun : undefined}>
+              <div className="lane-turf" aria-hidden="true" />
+              <div className="lane-tape" aria-hidden="true">
+                <span className="lane-tape-half lane-tape-half--top" />
+                <span className="lane-tape-half lane-tape-half--bottom" />
+              </div>
               <div
                 className="racer"
                 ref={registerRacer(p.id)}
@@ -57,7 +63,9 @@ export default function RaceTrack({
               >
                 <Runner
                   player={p}
-                  pose={winnerId === p.id ? "cheer" : POSE[phase]}
+                  pose={
+                    phase === "finished" && winnerId === p.id ? "cheer" : POSE[phase]
+                  }
                   className="racer-runner"
                 />
               </div>

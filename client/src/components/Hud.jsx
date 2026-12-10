@@ -13,7 +13,8 @@ export default function Hud({
   onReset,
   onRestoreAll,
 }) {
-  const busy = phase === "countdown" || phase === "running";
+  const busy = phase === "countdown" || phase === "running" || phase === "finishing";
+  const over = phase === "finishing" || phase === "finished";
 
   return (
     <section className="hud card" aria-label="Race controls">
@@ -62,7 +63,7 @@ export default function Hud({
       <div className="hud-meta">
         {leaderName && (
           <p className="hud-leader" aria-live="polite">
-            {phase === "finished" ? "Winner" : "Leader"}: <strong>{leaderName}</strong>
+            {over ? "Winner" : "Leader"}: <strong>{leaderName}</strong>
           </p>
         )}
         {removedCount > 0 && (

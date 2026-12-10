@@ -125,15 +125,15 @@ export const sound = {
     });
   },
 
-  /** Quiet footfall following the leader's pace. */
-  footstep() {
-    if (!ready()) return;
+  /** Quiet footfall following the leader's pace; `level` fades it (0..1). */
+  footstep(level = 1) {
+    if (!ready() || level < 0.05) return;
     const now = performance.now();
     if (now - lastStep < STEP_GAP_MS) return;
     lastStep = now;
     stepCount++;
     noiseBurst(ctx.currentTime, {
-      peak: 0.05,
+      peak: 0.05 * Math.min(1, level),
       attack: 0.004,
       release: 0.05,
       filter: "lowpass",

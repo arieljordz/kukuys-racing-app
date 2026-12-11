@@ -80,6 +80,12 @@
   overflow-x: clip;
 }
 
+/* The running lean tilts the racer's box a few px past the lane; in the last
+   lane that would make the track scroll, so clip it there. */
+.lane:last-child .lane-run {
+  overflow-y: clip;
+}
+
 .lane-run::after {
   content: "";
   position: absolute;

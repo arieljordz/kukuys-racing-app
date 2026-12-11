@@ -24,10 +24,10 @@ const FINISH_ROOM_RACERS = 1.15;
 const CHEST = 0.3;
 const EDGE_PAD = 4; // px kept clear at the right edge and past the line
 export const RUNOUT_MS = 1300; // slow-down after the winner crosses
-// The checkerboard lawn scrolls back at the pack's pace, the same in every
-// lane. Squares are as wide as the lane is tall, but at least MIN_SQUARE px.
+// The lawn scrolls back at the pack's pace, the same in every lane. Every
+// lawn pattern repeats within LAWN_TILE px (see .lane-turf in RaceTrack.css).
 const TURF_SPEED = 1.2;
-const MIN_SQUARE = 40;
+const LAWN_TILE = 320;
 // Average footfalls per second over a race, whatever the timer. Stride
 // length is derived from track length and race duration so legs never crawl.
 const CADENCE = 6;
@@ -93,7 +93,6 @@ export function useRace({
   const runRef = useRef(0);
   const overrunRef = useRef({ min: 0, max: 0 });
   const racerWRef = useRef(0);
-  const squareRef = useRef(MIN_SQUARE);
   const dustRef = useRef(new Map()); // id → { on, step }
   const strideRef = useRef(20);
   const observerRef = useRef(null);
@@ -151,8 +150,7 @@ export function useRace({
       el.style.setProperty("--ph", ((px / stride) * Math.PI).toFixed(3));
     });
     // One lawn: every lane's grass slides back by the same amount.
-    // The pattern repeats every two squares (light + dark).
-    const off = (lawnDistance() * run * TURF_SPEED) % (2 * squareRef.current);
+    const off = (lawnDistance() * run * TURF_SPEED) % LAWN_TILE;
     const transform = `translate3d(${(-off).toFixed(2)}px,0,0)`;
     turfEls.current.forEach((turf) => {
       turf.style.transform = transform;
@@ -195,11 +193,7 @@ export function useRace({
     const restLeft = lineX + (width - lineX - racerW) / 2;
     const rest = Math.max(0, restLeft / run - 1);
     overrunRef.current = { min: rest, max: rest };
-    const square = Math.max(MIN_SQUARE, Math.round(runEl.clientHeight));
-    squareRef.current = square;
-    const track = runEl.closest(".track");
-    track?.style.setProperty("--finish-x", `${lineX}px`);
-    track?.style.setProperty("--sq", `${square}px`);
+    runEl.closest(".track")?.style.setProperty("--finish-x", `${lineX}px`);
     paintRacers();
   }, [paintRacers]);
 

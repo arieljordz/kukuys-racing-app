@@ -23,15 +23,6 @@
   display: grid;
   grid-template-columns: var(--gate-w) minmax(0, 1fr);
   background: var(--turf-1);
-  border-bottom: 2px dashed rgba(255, 255, 255, 0.55);
-}
-
-.lane:nth-child(even) {
-  background: var(--turf-2);
-}
-
-.lane:last-child {
-  border-bottom: 0;
 }
 
 .lane.lane--winner {
@@ -99,33 +90,63 @@
   background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 12px 12px;
 }
 
-/* Checkerboard lawn: one row of squares per lane, every other lane shifted by
-   one square. --sq (square width, at least 40px) is set by the race hook,
-   which slides every lane's turf back together at the pack's pace. */
+/* Lawn: each lane is a lime band (the far bank, with soft hills and the odd
+   flower) over dark grass with a jagged row of blades where they meet. The
+   race hook slides every lane's turf back together at the pack's pace; all
+   patterns repeat within LAWN_TILE (320px, in useRace). */
 .lane-turf {
-  --sq-light: #74c94a;
-  --sq-dark: #5aad37;
+  --top: #a8d63a;
+  --hill: #bde05c;
+  --grass: #6ba539;
+  --band: 33cqh; /* height of the lime band */
+  --blade-h: clamp(5px, 16cqh, 16px);
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc(100% + 2 * var(--sq, 40px));
+  width: calc(100% + 320px);
   pointer-events: none;
   will-change: transform;
   background:
-    /* soft mowed shading: a touch lighter at the top of each square */
-    linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.06)),
-    linear-gradient(90deg, var(--sq-light) 0 50%, var(--sq-dark) 50% 100%)
-      0 0 / calc(2 * var(--sq, 40px)) 100% repeat-x;
+    radial-gradient(ellipse 80px 60% at 60px 100%, var(--hill) 98%, transparent 100%)
+      0 0 / 320px var(--band) repeat-x,
+    radial-gradient(ellipse 50px 40% at 175px 100%, var(--hill) 98%, transparent 100%)
+      0 0 / 320px var(--band) repeat-x,
+    radial-gradient(ellipse 45px 75% at 268px 100%, var(--hill) 98%, transparent 100%)
+      0 0 / 320px var(--band) repeat-x,
+    linear-gradient(var(--top) 0 var(--band), var(--grass) var(--band));
 }
 
-.lane:nth-child(even) .lane-turf {
-  background-position: 0 0, var(--sq, 40px) 0;
+/* The odd tiny flower in the lime band. */
+.lane-turf::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--band);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='38' cy='9' r='2.4'/%3E%3Ccircle cx='233' cy='15' r='2'/%3E%3C/g%3E%3Cg fill='%23ffd23f'%3E%3Ccircle cx='38' cy='9' r='1'/%3E%3Ccircle cx='233' cy='15' r='.9'/%3E%3C/g%3E%3Ccircle cx='131' cy='13' r='2.3' fill='%23ff9f1c'/%3E%3Ccircle cx='131' cy='13' r='.9' fill='%23c4521a'/%3E%3C/svg%3E")
+    0 50% / 320px 24px repeat-x;
+}
+
+/* The jagged blade edge where the grass meets the lime band. */
+.lane-turf::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--band) - var(--blade-h) + 1px);
+  height: var(--blade-h);
+  background: var(--grass);
+  --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='16' preserveAspectRatio='none' viewBox='0 0 80 16'%3E%3Cpath d='M0 16V10L2 4L4 10L6 2L8 10L10 6L12 10L15 1L17 10L19 5L21 10L24 3L26 10L28 7L30 10L33 2L35 10L37 5L39 10L42 1L44 10L46 6L48 10L51 3L53 10L55 4L57 10L60 2L62 10L64 6L66 10L69 1L71 10L73 4L75 10L78 3L80 10V16Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--blades) 0 0 / 80px 100% repeat-x;
+  mask: var(--blades) 0 0 / 80px 100% repeat-x;
 }
 
 .lane--winner .lane-turf {
-  --sq-light: #ffd166;
-  --sq-dark: #f2bf45;
+  --top: #ffe48a;
+  --hill: #fff0b8;
+  --grass: #f0b52e;
 }
 
 /* The winner's lane flashes as they cross the line. */
@@ -299,6 +320,13 @@
 
 /* Tiny lanes: a thinner tape. */
 @container (max-height: 30px) {
+  /* Tiny lanes: just the band and blades, no hills or flowers. */
+  .lane-turf {
+    background: linear-gradient(var(--top) 0 var(--band), var(--grass) var(--band));
+  }
+  .lane-turf::before {
+    display: none;
+  }
   .lane-tape {
     left: calc(var(--finish-x, 94%) - 1.5px);
     width: 3px;

@@ -4,6 +4,7 @@ import {
   planRunout,
   positionAt,
   runoutPositionAt,
+  speedRatioAt,
   standingsAt,
 } from "../lib/raceEngine";
 
@@ -27,6 +28,18 @@ const TURF_TILE = 80;
 // length is derived from track length and race duration so legs never crawl.
 const CADENCE = 6;
 const FINAL_STRETCH_MS = 5000;
+// Dust kicks up behind a racer running clearly faster than the pack: it starts
+// at DUST_ON × the pack's pace and stops below DUST_OFF (so it doesn't
+// flicker), and is thickest at DUST_FULL. One puff per footfall.
+const DUST_ON = 1.2;
+const DUST_OFF = 1.15;
+const DUST_FULL = 2.2;
+const DUST_PER_LANE = 6; // most puffs in the air in one lane
+const BACK_FOOT = 0.3; // where the back foot lands, as a share of racer width
+const reducedMotion =
+  typeof window !== "undefined" && window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
 
 /**
  * Drives a race. Racer positions are written straight to the DOM every
@@ -75,6 +88,8 @@ export function useRace({
   const runElRef = useRef(null);
   const runRef = useRef(0);
   const overrunRef = useRef({ min: 0, max: 0 });
+  const racerWRef = useRef(0);
+  const dustRef = useRef(new Map()); // id → { on, step }
   const strideRef = useRef(20);
   const observerRef = useRef(null);
   const progressRef = useRef(null);
@@ -149,6 +164,7 @@ export function useRace({
     if (!runEl) return;
     const first = racerEls.current.values().next().value;
     const racerW = first ? first.offsetWidth : 0;
+    racerWRef.current = racerW;
     const width = runEl.clientWidth;
     const lineX = Math.round(
       width - Math.max(width * FINISH_ROOM, racerW * FINISH_ROOM_RACERS)
@@ -275,6 +291,48 @@ export function useRace({
     [paint, runout]
   );
 
+  /** Puffs of dust behind racers running clearly faster than the pack. */
+  const kickDust = useCallback((t) => {
+    const plan = planRef.current;
+    if (!plan || reducedMotion?.matches) return;
+    const run = runRef.current;
+    const stride = strideRef.current;
+    racerEls.current.forEach((el, id) => {
+      let state = dustRef.current.get(id);
+      if (!state) {
+        state = { on: false, step: 0 };
+        dustRef.current.set(id, state);
+      }
+      const ratio = speedRatioAt(plan, id, t);
+      state.on = ratio >= (state.on ? DUST_OFF : DUST_ON);
+
+      const px = positionAt(plan, id, t) * run;
+      const step = Math.floor(px / stride);
+      if (step <= state.step) return;
+      state.step = step;
+      if (!state.on) return;
+
+      const lane = el.parentElement;
+      if (!lane || lane.getElementsByClassName("dust").length >= DUST_PER_LANE) return;
+      const power = Math.min(1, Math.max(0, (ratio - DUST_OFF) / (DUST_FULL - DUST_OFF)));
+      const puff = document.createElement("span");
+      puff.className = "dust";
+      puff.style.left = `${(px + racerWRef.current * BACK_FOOT).toFixed(1)}px`;
+      puff.style.setProperty("--power", power.toFixed(2));
+      puff.style.setProperty("--rise", `${(-30 - Math.random() * 40).toFixed(0)}%`);
+      puff.addEventListener("animationend", () => puff.remove(), { once: true });
+      lane.insertBefore(puff, el); // behind the racer
+    });
+  }, []);
+
+  const clearDust = () => {
+    dustRef.current.clear();
+    runElRef.current
+      ?.closest(".track")
+      ?.querySelectorAll(".dust")
+      .forEach((n) => n.remove());
+  };
+
   const loop = useCallback(() => {
     const tick = (now) => {
       const plan = planRef.current;
@@ -287,6 +345,7 @@ export function useRace({
         cross(now);
         return;
       }
+      kickDust(t);
 
       // Lead changes → overtake callback (sound).
       let leader = null;
@@ -323,11 +382,12 @@ export function useRace({
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
-  }, [paint, cross]);
+  }, [paint, cross, kickDust]);
 
   const reset = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
     clearTimers();
+    clearDust();
     planRef.current = null;
     runoutRef.current = null;
     elapsedRef.current = 0;
@@ -347,6 +407,7 @@ export function useRace({
     if (!list.length) return false;
     cancelAnimationFrame(rafRef.current);
     clearTimers();
+    clearDust();
 
     planRef.current = createRacePlan(list);
     runoutRef.current = null;

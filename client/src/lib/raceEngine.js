@@ -223,6 +223,22 @@ export function positionAt(plan, id, t) {
   return pos[k] + (pos[k + 1] - pos[k]) * (x - k);
 }
 
+const SPEED_WINDOW = 3; // grid steps either side, to smooth speed readings
+
+/**
+ * A racer's speed at progress t relative to the pack's normal pace there:
+ * 1 is running with the pack, 1.5 is half as fast again, 0 is standing still.
+ */
+export function speedRatioAt(plan, id, t) {
+  const pos = plan.tracks[id];
+  const pace = (packPace.cached ??= packPace());
+  const k = Math.round(clamp01(t) * STEPS);
+  const a = Math.max(0, k - SPEED_WINDOW);
+  const b = Math.min(STEPS, k + SPEED_WINDOW);
+  const packMoved = pace[b] - pace[a];
+  return packMoved > 0 ? (pos[b] - pos[a]) / packMoved : 0;
+}
+
 // ---- run-out past the finish line -----------------------------------------
 //
 // When the timer ends the winner is on the line. Everyone then keeps running

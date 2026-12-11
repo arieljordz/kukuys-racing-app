@@ -182,6 +182,50 @@
   }
 }
 
+/* Dust kicked up behind a racer running fast (spawned by the race hook at the
+   back foot, sized by --power 0..1, removed when its animation ends). */
+.dust {
+  --fig: min(86cqh, 150px);
+  position: absolute;
+  z-index: 1;
+  bottom: calc((100cqh - var(--fig)) / 2 - var(--fig) * 0.06);
+  width: calc(var(--fig) * (0.55 + var(--power, 0) * 0.65));
+  aspect-ratio: 1.6;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      closest-side at 35% 60%,
+      rgba(250, 236, 205, 1),
+      rgba(250, 236, 205, 0) 70%
+    ),
+    radial-gradient(
+      closest-side,
+      rgba(226, 196, 140, 0.95),
+      rgba(214, 180, 120, 0.75) 55%,
+      rgba(214, 180, 120, 0)
+    );
+  pointer-events: none;
+  animation: dust-puff 0.45s ease-out forwards;
+}
+
+@keyframes dust-puff {
+  from {
+    transform: translate(-50%, 0) scale(0.4);
+    opacity: calc(0.75 + var(--power, 0) * 0.25);
+  }
+  40% {
+    opacity: calc(0.7 + var(--power, 0) * 0.3);
+  }
+  to {
+    transform: translate(-120%, var(--rise, -45%)) scale(1.35);
+    opacity: 0;
+  }
+}
+
+.track.is-paused .dust {
+  animation-play-state: paused;
+}
+
 .racer {
   position: relative;
   z-index: 2;
@@ -259,6 +303,9 @@
   }
   .lane-turf {
     transform: none !important;
+  }
+  .dust {
+    display: none;
   }
   .lane-tape {
     transition: none;

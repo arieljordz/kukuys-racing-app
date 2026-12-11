@@ -7,6 +7,7 @@ import {
   runoutPositionAt,
   seededRandom,
   shuffle,
+  speedRatioAt,
   standingsAt,
 } from "./raceEngine";
 
@@ -130,6 +131,35 @@ describe("race pacing", () => {
         expect(Math.max(...pos) - Math.min(...pos)).toBeLessThanOrEqual(0.1);
       }
     }
+  });
+
+  it("reads speed relative to the pack: about 1 on average, never negative", () => {
+    let sum = 0;
+    let count = 0;
+    for (const plan of plans.slice(0, 200)) {
+      for (const p of players) {
+        for (let t = 0.2; t <= 0.6; t += 0.02) {
+          const r = speedRatioAt(plan, p.id, t);
+          expect(r).toBeGreaterThanOrEqual(0);
+          sum += r;
+          count++;
+        }
+      }
+    }
+    expect(sum / count).toBeGreaterThan(0.95);
+    expect(sum / count).toBeLessThan(1.05);
+  });
+
+  it("shows the winner's decisive move as a burst of speed", () => {
+    const moves = plans.filter((p) => p.lockAt > 0).slice(0, 200);
+    const fast = moves.filter((plan) => {
+      let best = 0;
+      for (let t = plan.lockAt - 0.06; t <= plan.lockAt; t += 0.005) {
+        best = Math.max(best, speedRatioAt(plan, plan.winnerId, t));
+      }
+      return best > 1.2;
+    });
+    expect(fast.length / moves.length).toBeGreaterThan(0.5);
   });
 
   it("never finishes anyone behind 80% of the track, even in a crowd", () => {

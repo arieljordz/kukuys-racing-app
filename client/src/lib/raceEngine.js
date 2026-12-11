@@ -223,6 +223,22 @@ export function positionAt(plan, id, t) {
   return pos[k] + (pos[k + 1] - pos[k]) * (x - k);
 }
 
+/** Where the pack's shared pace is at progress t (0..1 of the track). */
+export function packPositionAt(t) {
+  const pace = (packPace.cached ??= packPace());
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const x = t * STEPS;
+  const k = Math.floor(x);
+  return pace[k] + (pace[k + 1] - pace[k]) * (x - k);
+}
+
+/** The pack's pace at the end of the race, in track lengths per unit of t. */
+export function packFinalSpeed() {
+  const pace = (packPace.cached ??= packPace());
+  return (pace[STEPS] - pace[STEPS - 1]) * STEPS;
+}
+
 const SPEED_WINDOW = 3; // grid steps either side, to smooth speed readings
 
 /**

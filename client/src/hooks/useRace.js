@@ -3,6 +3,9 @@ import {
   createRacePlan,
   planRunout,
   positionAt,
+  packFinalSpeed,
+  packPositionAt,
+  runoutEase,
   runoutPositionAt,
   speedRatioAt,
   standingsAt,
@@ -21,7 +24,8 @@ const FINISH_ROOM_RACERS = 1.15;
 const CHEST = 0.3;
 const EDGE_PAD = 4; // px kept clear at the right edge and past the line
 export const RUNOUT_MS = 1300; // slow-down after the winner crosses
-// Turf scrolls against each racer's run; TURF_TILE matches the CSS pattern.
+// The lawn scrolls back at the pack's pace, the same in every lane;
+// TURF_TILE matches the CSS pattern.
 const TURF_SPEED = 1.2;
 const TURF_TILE = 80;
 // Average footfalls per second over a race, whatever the timer. Stride
@@ -119,6 +123,19 @@ export function useRace({
     return positionAt(plan, id, tRef.current);
   }, []);
 
+  /**
+   * How far the lawn has scrolled (track lengths): the pack's shared pace,
+   * then easing to a stop with the run-out, so every lane moves as one.
+   */
+  const lawnDistance = useCallback(() => {
+    if (!planRef.current) return 0;
+    const runout = runoutRef.current;
+    if (!runout) return packPositionAt(tRef.current);
+    // The pack's end speed carried through the run-out's ease-out.
+    const extra = (packFinalSpeed() * (RUNOUT_MS / durationRef.current)) / 2;
+    return 1 + extra * runoutEase(runout.u);
+  }, []);
+
   const paintRacers = useCallback(() => {
     const run = runRef.current;
     const stride = Math.max(
@@ -131,14 +148,14 @@ export function useRace({
       el.style.transform = `translate3d(${px.toFixed(2)}px,0,0)`;
       // Stride phase (radians) drives the stickman's run cycle in CSS.
       el.style.setProperty("--ph", ((px / stride) * Math.PI).toFixed(3));
-      // The lane's grass slides back as its racer runs.
-      const turf = turfEls.current.get(id);
-      if (turf) {
-        const off = (px * TURF_SPEED) % TURF_TILE;
-        turf.style.transform = `translate3d(${(-off).toFixed(2)}px,0,0)`;
-      }
     });
-  }, [distanceOf]);
+    // One lawn: every lane's grass slides back by the same amount.
+    const off = (lawnDistance() * run * TURF_SPEED) % TURF_TILE;
+    const transform = `translate3d(${(-off).toFixed(2)}px,0,0)`;
+    turfEls.current.forEach((turf) => {
+      turf.style.transform = transform;
+    });
+  }, [distanceOf, lawnDistance]);
 
   const paint = useCallback(
     (t) => {

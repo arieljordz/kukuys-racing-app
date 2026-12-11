@@ -110,8 +110,9 @@
   background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 12px 12px;
 }
 
-/* Grass tufts, slid back by the race hook as the lane's racer runs. Each lane
-   is one stripe of its own shade. The tile is 80px wide (TURF_TILE in useRace). */
+/* Grass tufts, slid back by the race hook at the pack's pace, all lanes
+   together. Each lane is one stripe of its own shade. The tile is 80px wide
+   (TURF_TILE in useRace). */
 .lane-turf {
   position: absolute;
   top: 0;

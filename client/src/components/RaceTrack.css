@@ -105,7 +105,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--finish-x, 85%) - var(--finish-w) / 2);
+  left: calc(var(--finish-x, 94%) - var(--finish-w) / 2);
   width: var(--finish-w);
   background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 12px 12px;
 }
@@ -130,7 +130,7 @@
   z-index: 1;
   top: 0;
   bottom: 0;
-  left: calc(var(--finish-x, 85%) - 2px);
+  left: calc(var(--finish-x, 94%) - 2px);
   width: 4px;
   pointer-events: none;
   transition: opacity 0.4s ease-out;
@@ -285,7 +285,7 @@
 /* Tiny lanes: a thinner tape. */
 @container (max-height: 30px) {
   .lane-tape {
-    left: calc(var(--finish-x, 85%) - 1.5px);
+    left: calc(var(--finish-x, 94%) - 1.5px);
     width: 3px;
   }
   .lane-tape-half {

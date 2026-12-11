@@ -12,12 +12,12 @@ const COUNT_STEPS = [3, 2, 1, "GO"];
 const COUNT_STEP_MS = 800;
 const UI_REFRESH_MS = 100; // React state updates (timer text, board) at 10 Hz
 const OVERTAKE_GRACE = 0.06; // ignore lead changes in the first moments
-// Finish line geometry: the line sits this share of the run area from the
-// right edge (at least FINISH_ROOM_RACERS racer widths), leaving room to run
-// through it. A racer "crosses" when their chest, CHEST of their width back
-// from the nose, is on the line.
-const FINISH_ROOM = 0.15;
-const FINISH_ROOM_RACERS = 1.4;
+// Finish line geometry: past the line there is just enough room for the winner
+// to run fully through it and stop (FINISH_ROOM_RACERS racer widths plus
+// padding), so the race gets as much of the lane as possible. A racer
+// "crosses" when their chest, CHEST of their width back from the nose, is on
+// the line.
+const FINISH_ROOM_RACERS = 1.15;
 const CHEST = 0.3;
 const EDGE_PAD = 4; // px kept clear at the right edge and past the line
 export const RUNOUT_MS = 1300; // slow-down after the winner crosses
@@ -166,18 +166,16 @@ export function useRace({
     const racerW = first ? first.offsetWidth : 0;
     racerWRef.current = racerW;
     const width = runEl.clientWidth;
-    const lineX = Math.round(
-      width - Math.max(width * FINISH_ROOM, racerW * FINISH_ROOM_RACERS)
-    );
+    const room = racerW * FINISH_ROOM_RACERS + EDGE_PAD * 2;
+    const lineX = Math.round(Math.max(0, width - room));
     // At distance 1 the racer's chest is on the line.
     const run = Math.max(1, lineX - (1 - CHEST) * racerW);
     runRef.current = run;
-    overrunRef.current = {
-      // whole body past the line...
-      min: (lineX + EDGE_PAD) / run - 1,
-      // ...without leaving the lane.
-      max: Math.max(0, (width - EDGE_PAD - racerW) / run - 1),
-    };
+    // The winner comes to rest in the middle of the room past the line:
+    // whole body through it, clear of the lane's end.
+    const restLeft = lineX + (width - lineX - racerW) / 2;
+    const rest = Math.max(0, restLeft / run - 1);
+    overrunRef.current = { min: rest, max: rest };
     runEl.closest(".track")?.style.setProperty("--finish-x", `${lineX}px`);
     paintRacers();
   }, [paintRacers]);
